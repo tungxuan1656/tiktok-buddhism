@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { closeSync, constants, fstatSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { assertEpisodeIdentity, episodeBundle, isEpisodeCode, readEpisode } from './lib/episode.mjs';
 import { withEpisodeLock } from './lib/lock.mjs';
@@ -119,6 +119,22 @@ function readSpoolFile(path) {
 const attemptPath = (spool, code, post) => join(spool, `${post ? 'post' : 'attempt'}-${code}`);
 const readAttempt = (spool, code, post) => readSpoolFile(attemptPath(spool, code, post))?.trim().split('\n');
 const readReceipt = (spool, id) => JSON.parse(readSpoolFile(join(spool, `${id}.json`)) ?? 'null');
+const previousPostPath = (spool, code, id) => join(spool, `previous-post-${code}-${id}`);
+function keepMarker(path, archive) {
+  const saved = readSpoolFile(archive);
+  if (saved === undefined) linkSync(path, archive);
+  else if (saved !== readSpoolFile(path)) throw new Error('Archived post marker does not match');
+}
+function writeReservation(path, id, data, archive) {
+  const options = { flag: 'wx', mode: 0o600, flush: true };
+  if (!archive) return writeFileSync(path, data, options);
+  // Keep the old marker active until its replacement is fully written.
+  keepMarker(path, archive);
+  const pending = join(dirname(path), `pending-post-${id}`);
+  writeFileSync(pending, data, options);
+  try { renameSync(pending, path); }
+  catch (error) { unlinkSync(pending); throw error; }
+}
 function blocked(code, reason, attemptId) {
   const result = { code, status: 'blocked', reason };
   if (TIKTOK_DRAFT_ID.test(attemptId)) result.attemptId = attemptId;
@@ -139,36 +155,55 @@ function maxTimestampIso(...values) {
 
 function latestScheduledReceipt(spool, codes) {
   let latest = null;
-  for (const code of codes) {
-    const attempt = readAttempt(spool, code, true);
-    if (!attempt || !TIKTOK_DRAFT_ID.test(attempt[0])) continue;
-    const receipt = readReceipt(spool, attempt[0]);
-    if (validTikTokDraftResult(receipt) && receipt.code === code && receipt.status === 'scheduled') {
-      latest = maxTimestampIso(latest, receipt.scheduledAt);
+  const attempts = codes.map(code => [code, readAttempt(spool, code, true)?.[0]]);
+  const files = lstatSync(spool, { throwIfNoEntry: false }) ? readdirSync(spool) : [];
+  for (const name of files) {
+    const match = /^previous-post-(T\d+)-(.+)$/.exec(name);
+    if (match) attempts.push([match[1], match[2], name]);
+  }
+  for (const [code, id, archive] of attempts) {
+    if (!TIKTOK_DRAFT_ID.test(id)) continue;
+    const receipt = readReceipt(spool, id);
+    if (!validTikTokDraftResult(receipt) || receipt.code !== code) continue;
+    if (receipt.status === 'scheduled') latest = maxTimestampIso(latest, receipt.scheduledAt);
+    if (archive && receipt.status === 'schedule_uncertain') {
+      const slot = readSpoolFile(join(spool, archive))?.split('\n')[3];
+      if (parseScheduledAt(slot) !== null) latest = maxTimestampIso(latest, slot);
     }
   }
   return latest;
 }
 
-async function candidate(root, spool, mode, reservation, { after = null, now = new Date() } = {}) {
+async function candidate(root, spool, mode, reservation, { after = null, now = new Date(), explicitCode } = {}) {
   const dir = join(root, 'episodes');
   const post = mode === 'private' || mode === 'schedule';
   const codes = readdirSync(dir, { withFileTypes: true }).filter(entry => entry.isDirectory() && isEpisodeCode(entry.name))
     .map(entry => entry.name).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
   let lastScheduledAt = latestScheduledReceipt(spool, codes);
-  for (const code of codes) {
+  if (explicitCode && !codes.includes(explicitCode)) return blocked(explicitCode, 'no_candidate');
+  for (const code of explicitCode ? [explicitCode] : codes) {
     const episodeDir = join(dir, code);
     try {
       const ep = await readEpisode(episodeDir);
       assertEpisodeIdentity(episodeDir, ep);
-      if (ep.status === 'published') continue;
+      if (!explicitCode && ep.status === 'published') continue;
       const result = await withEpisodeLock(episodeDir, async () => {
         const current = await readEpisode(episodeDir);
         assertEpisodeIdentity(episodeDir, current);
-        if (current.status === 'published') return null;
+        if (!explicitCode && current.status === 'published') return null;
         const postAttempt = readAttempt(spool, code, true);
-        const draft = readAttempt(spool, code, false);
-        if (postAttempt) {
+        const priorPost = postAttempt?.[0] ?? '-';
+        const draft = explicitCode ? null : readAttempt(spool, code, false);
+        if (explicitCode) {
+          if (reservation && reservation.priorPost !== priorPost) return blocked(code, 'existing_post', priorPost);
+          if (postAttempt) {
+            const receipt = TIKTOK_DRAFT_ID.test(priorPost) && readReceipt(spool, priorPost);
+            if (!validTikTokDraftResult(receipt) || receipt.code !== code || !isPostStatus(receipt.status) || blockedStatus(receipt.status)) {
+              return blocked(code, 'existing_post', priorPost);
+            }
+            if (receipt.status === 'schedule_uncertain') lastScheduledAt = maxTimestampIso(lastScheduledAt, postAttempt[3]);
+          }
+        } else if (postAttempt) {
           const [postId, postBundle] = postAttempt;
           if ((mode === 'schedule' || mode === 'draft') && TIKTOK_DRAFT_ID.test(postId)) {
             const bundle = await episodeBundle(episodeDir).catch(() => null);
@@ -183,7 +218,7 @@ async function candidate(root, spool, mode, reservation, { after = null, now = n
         }
         if (!post && draft) return blocked(code, 'existing_draft', draft[0]);
         const { episode, files, key } = await episodeBundle(episodeDir);
-        if (episode.status !== 'ready_for_review' || episode.title.length > 90 || !files.length || files.length > 35) {
+        if (episode.title.length > 90 || !files.length || files.length > 35) {
           return blocked(code, 'invalid_bundle');
         }
         let priorDraft = null;
@@ -214,10 +249,13 @@ async function candidate(root, spool, mode, reservation, { after = null, now = n
           const lines = [id, key];
           if (post) lines.push(oneLine(episode.title));
           if (reservation.scheduledAt !== undefined) lines.push(reservation.scheduledAt);
-          writeFileSync(attemptPath(spool, code, post), `${lines.join('\n')}\n`, { flag: 'wx', mode: 0o600, flush: true });
+          const archive = explicitCode && postAttempt ? previousPostPath(spool, code, priorPost) : null;
+          if (archive) lines.push(priorPost);
+          writeReservation(attemptPath(spool, code, post), id, `${lines.join('\n')}\n`, archive);
           return reservation.scheduledAt !== undefined ? { id, scheduledAt: reservation.scheduledAt } : { id };
         }
         const ready = { code, status: 'ready', title: episode.title, bundle: key, priorDraft, files: files.map(item => join(episodeDir, item.file)) };
+        if (explicitCode) ready.priorPost = priorPost;
         if (mode === 'schedule') {
           const ref = maxTimestampIso(lastScheduledAt, after);
           const slot = computeScheduleSlot({ now, after: ref });
@@ -264,7 +302,7 @@ export function recordTikTokDraft(spool, { code, status, reason, attemptId }) {
 }
 
 export async function runTikTokWorkflow(args, root = REPO_ROOT, { now = new Date() } = {}) {
-  const [action, code, arg, fourth, fifth] = args;
+  const [action, code, arg, fourth, fifth, sixth, seventh] = args;
   const state = join(root, '.telegram');
   const spool = join(state, 'tiktok-draft');
   if (action === 'select') {
@@ -272,6 +310,11 @@ export async function runTikTokWorkflow(args, root = REPO_ROOT, { now = new Date
       privateDir(state, true);
       privateDir(spool, true);
       return candidate(root, spool, code ?? 'draft', undefined, { now });
+    }
+    if (args.length === 4 && code === 'schedule' && arg === '--episode' && isEpisodeCode(fourth)) {
+      privateDir(state, true);
+      privateDir(spool, true);
+      return candidate(root, spool, 'schedule', undefined, { explicitCode: fourth, now });
     }
     if (args.length === 4 && code === 'schedule' && arg === '--after' && parseTimestampMs(fourth) !== null) {
       privateDir(state, true);
@@ -289,15 +332,16 @@ export async function runTikTokWorkflow(args, root = REPO_ROOT, { now = new Date
     return { lastScheduledAt, ...computeScheduleSlot({ now, after: maxTimestampIso(lastScheduledAt, code) }) };
   }
   const post = action === 'reserve-post';
+  const explicit = args.length === 7 && post && sixth === '--explicit' && (seventh === '-' || TIKTOK_DRAFT_ID.test(seventh));
   const reserve = isEpisodeCode(code) && isSha256(arg) && (post
-    ? ((args.length === 4 || (args.length === 5 && parseScheduledAt(fifth) !== null)) && (fourth === '-' || TIKTOK_DRAFT_ID.test(fourth)))
+    ? ((args.length === 4 || ((args.length === 5 || explicit) && parseScheduledAt(fifth) !== null)) && (fourth === '-' || TIKTOK_DRAFT_ID.test(fourth)))
     : action === 'reserve' && args.length === 3);
   const cancel = action === 'cancel-post' && args.length === 3 && isEpisodeCode(code) && TIKTOK_DRAFT_ID.test(arg);
   const record = action === 'record' && (blockedStatus(arg)
     ? args.length === 4 && (code === '-' || isEpisodeCode(code))
     : args.length === 5 && isEpisodeCode(code) && TIKTOK_DRAFT_ID.test(fifth));
   if (!reserve && !record && !cancel) {
-    throw new Error('Usage: tiktok-draft.mjs select [private|schedule [--after ISO]] | slot [AFTER_ISO] | reserve CODE BUNDLE | reserve-post CODE BUNDLE DRAFT_ID|- [SCHEDULED_AT] | record CODE|- STATUS REASON|- [ATTEMPT_ID] | cancel-post CODE ATTEMPT_ID');
+    throw new Error('Usage: tiktok-draft.mjs select [private|schedule [--after ISO|--episode CODE]] | slot [AFTER_ISO] | reserve CODE BUNDLE | reserve-post CODE BUNDLE DRAFT_ID|- [SCHEDULED_AT [--explicit PRIOR_POST_ID|-]] | record CODE|- STATUS REASON|- [ATTEMPT_ID] | cancel-post CODE ATTEMPT_ID');
   }
   privateDir(state);
   mkdirSync(spool, { mode: 0o700, recursive: true });
@@ -305,8 +349,8 @@ export async function runTikTokWorkflow(args, root = REPO_ROOT, { now = new Date
   if (reserve) {
     const mode = post ? (fifth !== undefined ? 'schedule' : 'private') : 'draft';
     const selected = await candidate(root, spool, mode, {
-      code, bundle: arg, priorDraft: fourth === '-' ? null : fourth, scheduledAt: fifth,
-    }, { now });
+      code, bundle: arg, priorDraft: fourth === '-' ? null : fourth, scheduledAt: fifth, priorPost: seventh,
+    }, { now, explicitCode: explicit ? code : undefined });
     if (!selected.id) throw new Error(`Do not ${post ? 'post' : 'save'}: ${selected.reason ?? 'bundle changed'}`);
     return selected;
   }
@@ -323,7 +367,17 @@ export async function runTikTokWorkflow(args, root = REPO_ROOT, { now = new Date
       (receipt.status !== 'private_not_clicked' && receipt.status !== 'schedule_not_clicked')) {
       throw new Error('Cannot cancel a post reservation without a confirmed no-click receipt');
     }
-    renameSync(attemptPath(spool, code, true), join(spool, `cancelled-post-${code}-${arg}`));
+    const path = attemptPath(spool, code, true);
+    const cancelled = join(spool, `cancelled-post-${code}-${arg}`);
+    const priorPost = attempt[4];
+    if (priorPost === undefined) renameSync(path, cancelled);
+    else {
+      if (!TIKTOK_DRAFT_ID.test(priorPost)) throw new Error('Invalid previous post marker ID');
+      const archive = previousPostPath(spool, code, priorPost);
+      if (readSpoolFile(archive)?.split('\n', 1)[0] !== priorPost) throw new Error('Previous post marker missing');
+      keepMarker(path, cancelled);
+      renameSync(archive, path);
+    }
     return { id: arg };
   }, lockOptions);
 }

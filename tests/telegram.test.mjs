@@ -316,6 +316,48 @@ test('schedules consecutive episodes 5 minutes apart, supports no-click recovery
   assert.equal((await run('slot')).scheduledAt, '2026-12-02T19:35:00+07:00');
 });
 
+test('explicit schedule targets only the requested episode and preserves prior post receipts', async t => {
+  const { root, episodeDir } = await setupTikTok(t, 'Repost');
+  const now = new Date('2026-12-02T15:20:00+07:00');
+  const run = (...args) => runTikTokWorkflow(args, root, { now });
+  const select = (code = 'T1') => run('select', 'schedule', '--episode', code);
+  const reserve = selection => run('reserve-post', selection.code, selection.bundle, '-', selection.scheduledAt, '--explicit', selection.priorPost);
+  const spool = join(root, '.telegram', 'tiktok-draft');
+  const active = join(spool, 'post-T1');
+
+  assert.deepEqual(await select('T2'), { code: 'T2', status: 'blocked', reason: 'no_candidate' });
+  const first = await select();
+  const { id: firstId } = await reserve(first);
+  assert.equal((await select()).reason, 'existing_post');
+  await run('record', 'T1', 'schedule_uncertain', 'post_unconfirmed', firstId);
+  assert.equal((await run('select', 'schedule')).reason, 'existing_post');
+  const oldMarker = await readFile(active, 'utf8');
+  const oldReceipt = await readFile(join(spool, `${firstId}.json`), 'utf8');
+
+  await changeEpisode(episodeDir, 'publish');
+  assert.equal((await run('select', 'schedule')).reason, 'no_candidate');
+  const retry = await select();
+  assert.equal(retry.priorPost, firstId);
+  assert.equal(retry.scheduledAt, '2026-12-02T19:35:00+07:00');
+  const { id: secondId } = await reserve(retry);
+  await run('record', 'T1', 'schedule_not_clicked', 'schedule_unavailable', secondId);
+  await assert.rejects(reserve(retry), /existing_post/);
+  await run('cancel-post', 'T1', secondId);
+  assert.equal(await readFile(active, 'utf8'), oldMarker);
+
+  const { id: thirdId } = await reserve(await select());
+  assert.equal(await readFile(join(spool, `previous-post-T1-${firstId}`), 'utf8'), oldMarker);
+  assert.equal(await readFile(join(spool, `${firstId}.json`), 'utf8'), oldReceipt);
+  await run('record', 'T1', 'scheduled', '-', thirdId);
+  const next = await select();
+  assert.equal(next.priorPost, thirdId);
+  assert.equal(next.scheduledAt, '2026-12-02T19:40:00+07:00');
+  const { id: fourthId } = await reserve(next);
+  await run('record', 'T1', 'schedule_not_clicked', 'schedule_unavailable', fourthId);
+  assert.equal((await run('slot')).lastScheduledAt, '2026-12-02T19:35:00+07:00');
+  assert.equal((await readEpisode(episodeDir)).status, 'published');
+});
+
 test('notifies TikTok draft and private post events to the owner once and ignores invalid or symlink events', async t => {
   const { root } = await setup(t, 'Draft notice fixture', ['A page.']);
   const spool = join(root, 'tiktok-draft');
@@ -340,6 +382,7 @@ test('notifies TikTok draft and private post events to the owner once and ignore
   await writeFile(join(spool, 'post-T51'), `${uncertainId}\n`, { mode: 0o600 });
   recordTikTokDraft(spool, { code: 'T51', status: 'private_uncertain', reason: 'post_unconfirmed', attemptId: uncertainId });
   recordTikTokDraft(spool, { code: 'T52', status: 'private_blocked', reason: 'privacy_unconfirmed' });
+  recordTikTokDraft(spool, { code: 'T55', status: 'schedule_blocked', reason: 'login_required' });
   const notClickedId = '123e4567-e89b-42d3-a456-426614174006';
   await writeFile(join(spool, 'post-T54'), `${notClickedId}\n${bundle}\n`, { mode: 0o600 });
   recordTikTokDraft(spool, { code: 'T54', status: 'private_not_clicked', reason: 'unknown_ui', attemptId: notClickedId });
@@ -349,15 +392,17 @@ test('notifies TikTok draft and private post events to the owner once and ignore
   fixture.bot.tiktokDraftSpool = spool;
   await fixture.bot.scan();
   await fixture.bot.scan();
+  await fixture.bot.scan();
   assert.deepEqual(fixture.messages.sort(), [
     'TikTok T48: đã lưu bản nháp. Không đăng bài.',
-    'TikTok T49: dừng trước khi lưu bản nháp (verification_required). Không đăng bài.',
+    'TikTok T49: dừng trước khi lưu bản nháp (verification_required). Không đăng bài. Vui lòng hoàn tất xác minh TikTok trong cửa sổ Chrome dùng cho lượt này.',
     'TikTok T50: đã đăng ở chế độ Chỉ mình bạn. Sau khi đăng chính thức trên TikTok, bấm Đã đăng bài.',
     'TikTok T51: chưa xác minh được bài đăng hoặc quyền xem (post_unconfirmed).',
     'TikTok T52: không đăng trong lượt này (privacy_unconfirmed).',
     'TikTok T54: đã dừng trước khi bấm Đăng (unknown_ui).',
+    'TikTok T55: không lên lịch trong lượt này (login_required). Vui lòng đăng nhập lại TikTok trong cửa sổ Chrome dùng cho lượt này.',
   ]);
-  assert.deepEqual(fixture.callOrder, Array(6).fill('sendMessage'));
+  assert.deepEqual(fixture.callOrder, Array(7).fill('sendMessage'));
   assert.deepEqual(fixture.sentMessages.filter(message => message.reply_markup).map(message => message.reply_markup.inline_keyboard[0][0].callback_data), [`publish:T50:${bundleTag(bundle)}`]);
   assert.equal(fixture.delivery.noticeStatus(`tiktok-draft:${id}`), 'settled');
   const restart = mock(root);

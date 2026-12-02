@@ -30,6 +30,10 @@ const TIKTOK_RESULTS = {
   private_uncertain: 'chưa xác minh được bài đăng hoặc quyền xem',
   private_not_clicked: 'đã dừng trước khi bấm Đăng',
 };
+const TIKTOK_AUTH_ACTIONS = {
+  login_required: ' Vui lòng đăng nhập lại TikTok trong cửa sổ Chrome dùng cho lượt này.',
+  verification_required: ' Vui lòng hoàn tất xác minh TikTok trong cửa sổ Chrome dùng cho lượt này.',
+};
 const formatScheduledTime = scheduledAt => {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):00\+07:00$/.exec(scheduledAt ?? '');
   return match ? `${match[4]}:${match[5]} ${match[3]}/${match[2]}/${match[1]}` : '';
@@ -335,7 +339,8 @@ export class Bot {
             await this.notice(key, `${message} Sau khi đăng chính thức trên TikTok, bấm Đã đăng bài.`, publishMarkup(event.code, bundleTag(event.bundle)));
           } else {
             const draftOnly = event.status === 'saved' || event.status === 'blocked' || event.status === 'uncertain';
-            await this.notice(key, draftOnly ? `${message} Không đăng bài.` : message);
+            const action = TIKTOK_AUTH_ACTIONS[event.reason] ?? '';
+            await this.notice(key, `${message}${draftOnly ? ' Không đăng bài.' : ''}${action}`);
           }
         } catch { this.log('Could not process a TikTok draft notification event.'); }
       }
