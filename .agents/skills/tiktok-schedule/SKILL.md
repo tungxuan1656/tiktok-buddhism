@@ -1,0 +1,97 @@
+---
+name: tiktok-schedule
+description: Lên lịch đăng ảnh tập Phật giáo có số nhỏ nhất chưa lên lịch/chưa đăng lên TikTok Studio từ 19h30 trở đi (tập sau sau tập trước và cách nhau khoảng 5 phút nếu có) với quyền Mọi người, rồi báo kết quả qua bot Telegram. Dùng khi chủ phiên gọi /skill:tiktok-schedule hoặc yêu cầu trực tiếp lên lịch đăng bài.
+---
+
+# Lên lịch đăng ảnh TikTok
+
+Chạy từ thư mục gốc repo, dùng Chrome chính đang đăng nhập đúng tài khoản và bot Telegram có sẵn. Khi người dùng trực tiếp gọi `/skill:tiktok-schedule`, mặc định **lên lịch đăng công khai ngay với `Lên lịch` và `Mọi người`**, không hỏi duyệt thêm. Lịch đăng theo giờ địa phương (`GMT+7`): từ **`19:30` trở đi** (`19:30`–`23:55` trong ngày; hết ngày thì chuyển sang `19:30` ngày hôm sau), tập sau phải đăng sau tập trước và cách nhau ít nhất **5 phút** (theo bước 5 phút của TikTok Studio: `:00`, `:05`, ..., `:55`), đồng thời cách thời điểm hiện tại ít nhất **15 phút** và trong giới hạn ngày cho phép của TikTok Studio. Chỉ dùng nhánh lưu bản nháp nếu người dùng ghi rõ “chỉ lưu bản nháp”. Hoàn thành tập, tin nhắn Telegram hay lịch chạy không tự kích hoạt skill. Không tự đăng công khai ngay (`Bây giờ`), đổi quyền xem bài đã đăng, tự đánh dấu `published`, sửa ảnh/kịch bản hoặc gọi Telegram trực tiếp. Không đọc/xuất cookie, token hoặc mật khẩu; không bật remote debugging hay tạo profile khác. CAPTCHA, 2FA và yêu cầu đăng nhập lại do người dùng xử lý.
+
+## 1. Chọn tập, tính mốc lịch và phiên trình duyệt
+
+```sh
+node scripts/tiktok-draft.mjs select schedule
+```
+
+- Chỉ khi được yêu cầu lưu bản nháp thì bỏ đối số `schedule`. Kết quả `ready` gồm `code`, `title`, `bundle`, `priorDraft` (UUID của lượt lưu nháp đã xác nhận đúng bộ ảnh, hoặc `null`), `lastScheduledAt` (mốc lịch gần nhất đã xác nhận trong spool cục bộ, hoặc `null`), `scheduledAt` (mốc gợi ý dạng `YYYY-MM-DDTHH:MM:00+07:00`) và `files` đúng thứ tự slide. Tập đã xác nhận `scheduled` với đúng `bundle` hiện tại sẽ được bỏ qua tự động để chọn tập tiếp theo và giữ lại `lastScheduledAt` làm mốc tính khoảng cách 5 phút.
+- Nếu người dùng chỉ định mã, chỉ tiếp tục khi mã đó khớp; không chọn tập khác. Nếu kết quả `blocked`, dùng nguyên `code` và `reason` để báo (dùng `-` thay `null`). Không bỏ qua tập chưa hoàn tất hay tập có dấu lỗi. `existing_post` nghĩa là đã có dấu giữ chỗ chưa xác nhận hoàn tất hoặc bộ ảnh đã đổi; đối chiếu lượt cũ, không lên lịch lại, tự xóa dấu hoặc tạo bản nháp mới. `existing_draft` chặn nháp chưa xác nhận, nháp không có mã bộ ảnh hoặc nháp thuộc bản cũ; nhánh chỉ lưu không tạo thêm nháp. `schedule_unavailable` nghĩa là không còn khung giờ hợp lệ trong giới hạn ngày của TikTok Studio. `attemptId`, nếu có, chỉ dùng để đối chiếu và ghi kết quả lượt cũ hoặc phục hồi theo bước 3; không dùng thay `priorDraft`.
+- Đọc skill `agent-browser`; chỉ kết nối Chrome chính nếu phiên điều khiển đã khả dụng. Thử một lần với chế độ `--auto-connect`, không đóng/khởi động lại Chrome. Nếu không kết nối được hoặc không mở được hộp thoại chọn tệp bằng đường đó, đọc skill `orca-computer-use` và dùng `orca computer` với cửa sổ Chrome chính. Dùng cây AX/snapshot mới sau khi giao diện đổi, không tái sử dụng chỉ số cũ. Ưu tiên thao tác nền; nếu thao tác hoặc hộp thoại cần đưa cửa sổ Chrome ra trước (ví dụ `background_unavailable`), chủ phiên đã cho phép tự động dùng `--restore-window` mà không cần hỏi lại (chỉ dừng `foreground_required` nếu người dùng chủ động từ chối hoặc không đưa được cửa sổ ra trước). Không điều khiển được đúng phiên thì dừng `browser_unavailable`.
+- Mở tab riêng trong đúng cửa sổ, giữ nguyên tab người dùng. Kiểm URL là `https://www.tiktok.com/tiktokstudio/…` và tài khoản là tài khoản dự kiến; không tự chọn giữa nhiều tài khoản nếu chưa rõ. Gặp trang đăng nhập thì dừng `login_required`; gặp CAPTCHA/2FA/xác minh thì dừng `verification_required`, không tự thử lại.
+
+## 2. Chuẩn bị nội dung và đối chiếu mốc lịch trong TikTok Studio
+
+1. Trước khi soạn bài, xem `Bài đăng` (`https://www.tiktok.com/tiktokstudio/content`) để tránh tạo lại bài đã đăng hoặc đã lên lịch. Nếu đã có bài khớp hoặc không thể phân biệt an toàn, dừng (`existing_post` hoặc `unknown_ui`). Đồng thời kiểm tra thời điểm bài mới nhất (đã đăng hoặc đang lên lịch) trên `Bài đăng`: nếu có mốc `REMOTE_ISO` mới hơn `lastScheduledAt`, chạy:
+   ```sh
+   node scripts/tiktok-draft.mjs slot REMOTE_ISO
+   ```
+   để lấy `scheduledAt` bảo đảm `>= 19:30`, `>= now + 15 phút` và `>= max(lastScheduledAt, REMOTE_ISO) + 5 phút` (làm tròn lên bước 5 phút; nếu sang ngày mới trước `19:30` thì đặt `19:30` của ngày mới). Nếu `available: false` (vượt giới hạn 30 ngày của TikTok Studio), dừng `schedule_unavailable`.
+   Sau đó kiểm `https://www.tiktok.com/tiktokstudio/content?tab=draft`. Chỉ dùng lại nháp khi `priorDraft` có UUID và UI có đúng một bản nháp khớp. Mở nháp đó bằng nút bút chì để xác minh, không tải lại ảnh. Nếu không tìm được nháp tương ứng, có nhiều bản không thể phân biệt, hoặc UI có nháp khớp mà `priorDraft` là `null`, dừng `existing_draft`; không xóa hay thay thế bản nháp. Nhánh chỉ lưu không tạo thêm nếu đã có bản nháp cho tập đó. Nếu không thấy nháp cho tập này và `priorDraft` là `null`, chuẩn bị bài mới theo các bước 2–5.
+2. Mở `https://www.tiktok.com/tiktokstudio/upload`, chọn `Ảnh`/`Photo`, rồi `Chọn ảnh`. Nếu không có chế độ ảnh thì dừng `photo_unavailable`. Chỉ chọn `files` theo danh sách của lệnh `select`; không upload thư mục, JSON hay ảnh khác.
+3. Với picker macOS: `Cmd+Shift+G` -> đường dẫn thư mục chứa ảnh -> Return. Nếu và chỉ nếu danh sách bên phải đúng toàn bộ bộ ảnh, sắp theo tên tăng dần, hãy chọn ảnh đầu tiên để đặt focus rồi `Cmd+A`; kiểm số lượng và tên trước `Open`. Nếu có file thừa, chọn đúng file riêng lẻ theo thứ tự. Chờ bộ đếm upload ổn định và đối chiếu đủ ảnh, bìa và thứ tự thumbnail/preview; nếu thiếu/không đọc được thứ tự (hoặc upload bị treo không tiến triển), dừng `upload_failed` thay vì lưu bản thiếu.
+4. `Thêm âm thanh` -> `Yêu thích`/`Favorites` -> nút dùng của bài người dùng chỉ định. Nếu không chỉ định bài, ưu tiên `NHẠC THIỀN TĨNH TÂM _ 血櫻草花` như lần thử; nếu không còn, chọn bài khả dụng đầu tiên trong `Yêu thích`. Xác nhận nhạc hiện trong editor; nếu không có bài Yêu thích dùng được, dừng `saved_sound_unavailable`. Không dùng bài từ mục đề xuất để thay thế.
+5. Điền `title` vào ô tiêu đề. Ô mô tả phải chứa tiêu đề và nguyên văn `request` trong `artifact/episode.json`, gồm cả dòng trống, dấu và hashtag. Nếu dòng đầu của `request` đã đúng bằng `title`, dùng nguyên `request`, không lặp tiêu đề. Nếu chưa có, đặt `title` trên một dòng riêng, cách `request` một dòng trống. Dán nguyên khối, không chọn gợi ý hashtag và không dùng chữ trên slide làm nguồn. Kiểm lại thứ tự đoạn, hashtag và bộ đếm của editor. Nếu thiếu `request`, nội dung vượt giới hạn editor hoặc bị thay đổi/cắt khi dán, dừng `draft_unavailable` và báo cụ thể; không lược bỏ chữ. Khi dùng lại bản nháp có sẵn, đối chiếu tiêu đề, mô tả, bìa, số lượng/thứ tự ảnh và nhạc với tập; nếu không khớp hoặc không xác minh được thì dừng, không đăng bản sai.
+
+Tạo nội dung mô tả từ file nguồn, không chép tay (thay `CODE` bằng mã tập đã xác định):
+
+```sh
+node --input-type=module - CODE <<'JS'
+import { join } from 'node:path';
+import { assertEpisodeIdentity, isEpisodeCode, readEpisode } from './scripts/lib/episode.mjs';
+const code = process.argv[2];
+if (!isEpisodeCode(code)) throw Error('Invalid episode code');
+const dir = join('episodes', code);
+const episode = await readEpisode(dir);
+assertEpisodeIdentity(dir, episode);
+const { title, request } = episode;
+if (typeof request !== 'string' || !request.trim()) throw Error('Missing original request');
+process.stdout.write(request.split(/\r?\n/, 1)[0] === title ? request : `${title}\n\n${request}`);
+JS
+```
+
+Khi sửa mô tả theo yêu cầu trực tiếp: mở đúng bản nháp ảnh từ nút bút chì; kiểm tiêu đề, bìa/số ảnh và nhạc trước khi thay mô tả. Nếu UI hiện `draft_id`, giữ mã để đối chiếu. Chỉ cập nhật ô mô tả theo quy tắc trên, không upload lại hay giữ chỗ cho bản nháp mới. Bấm `Lưu bản nháp` một lần, rồi mở lại đúng bản nháp để so mô tả đã lưu và kiểm ảnh/nhạc vẫn giữ nguyên; không ghi thêm một sự kiện tạo bản nháp.
+
+## 3. Lên lịch đăng công khai (mặc định)
+
+1. Kiểm tra lại thời gian hiện tại trước khi điền lịch: nếu `scheduledAt` không còn cách hiện tại ít nhất 15 phút, chạy lại `node scripts/tiktok-draft.mjs slot [REMOTE_ISO]` để cập nhật `scheduledAt` hợp lệ kế tiếp.
+2. Trong cài đặt **của bài này**:
+   - Chọn radio **`Lên lịch`** (xác nhận nút gửi đổi thành `Lên lịch`).
+   - Kiểm tra múi giờ là `(GMT+7) Giờ địa phương`; nếu khác hoặc không đọc được, dừng `schedule_unavailable` (giao diện lạ: `unknown_ui`).
+   - Mở `Select date` và chọn đúng ngày của `scheduledAt`; nếu ngày mục tiêu bị vô hiệu hóa, dừng `schedule_unavailable`. Mở `Select time` và chọn đúng `Hours HH` và `Minutes MM` của `scheduledAt`. Đọc lại state để xác nhận giá trị ngày/giờ khớp chính xác, không có thông báo lỗi thời gian (như `Lên lịch trước ít nhất 15 phút`).
+   - Trong `Người có thể nhìn thấy bài đăng này`, chọn/xác nhận **`Mọi người`** (`Everyone` / `Public`, trừ khi người dùng ghi rõ quyền khác cho lượt đó). Nếu không đọc được giá trị chính xác, nút `Lên lịch` bị vô hiệu hoặc giao diện chỉ hỗ trợ quyền khác, dừng `privacy_unconfirmed` (giao diện lạ: `unknown_ui`). Không chọn `Bây giờ`, `Bạn bè` hoặc `Chỉ mình bạn` khi dùng mặc định; không lưu nháp thay thế trừ khi người dùng yêu cầu.
+3. Trước khi bấm `Lên lịch`, giữ chỗ với `node scripts/tiktok-draft.mjs reserve-post CODE BUNDLE DRAFT_ID SCHEDULED_AT`, dùng các giá trị từ `select schedule` (`DRAFT_ID` là `priorDraft`, dùng `-` nếu `null`; `SCHEDULED_AT` là `YYYY-MM-DDTHH:MM:00+07:00`). Chỉ tiếp tục nếu lệnh trả `id`; giữ mã này để ghi kết quả. Nếu bộ ảnh đổi, dừng `invalid_bundle`; nếu nháp thay đổi hoặc đang được lưu, dừng `existing_draft`; nếu đã giữ chỗ đăng, dừng `existing_post`; nếu mốc lịch không hợp lệ hoặc không cách tập trước ít nhất 5 phút, dừng `schedule_unavailable`; lỗi khác dừng `unknown_ui`. Nếu chưa giữ chỗ, báo `schedule_blocked`.
+4. Lấy trạng thái giao diện mới và đối chiếu lại đúng tài khoản, đúng editor, `Lên lịch`, đúng ngày giờ `scheduledAt` (`GMT+7`) và `Mọi người`. Bấm đúng nút `Lên lịch` một lần, không bấm theo vị trí đoán. Nếu có hộp thoại xác nhận, chỉ xác nhận khi nó nêu rõ đúng bài lên lịch với quyền xem và thời điểm khớp; nếu không, dừng. Sau giữ chỗ, chỉ ghi `schedule_not_clicked REASON` nếu chắc chắn chưa hề gửi thao tác bấm `Lên lịch`. Từ lúc đã gửi thao tác bấm hoặc không biết thao tác có được gửi hay không, ghi `schedule_uncertain post_unconfirmed` (hoặc `schedule_unconfirmed`) nếu chưa xác minh được kết quả. Không bấm lại.
+5. Trong danh sách `Bài đăng` của TikTok Studio (`https://www.tiktok.com/tiktokstudio/content`), xác minh đúng bài mới với tiêu đề/mô tả khớp, trạng thái đã lên lịch đúng ngày giờ `scheduledAt` và quyền xem `Mọi người`. Không coi bản nháp biến mất hoặc toast chung là thành công.
+   - Nếu quyền xem hiện khác, báo ngay trong phiên và ghi `schedule_uncertain privacy_unconfirmed`, không tự đổi quyền của bài đã tạo.
+   - Nếu ngày/giờ lên lịch hiện khác hoặc không đọc được mốc lịch, báo ngay trong phiên và ghi `schedule_uncertain schedule_unconfirmed`.
+   - Nếu đã xác minh đầy đủ, ghi `scheduled` (`node scripts/tiktok-draft.mjs record CODE scheduled - ATTEMPT_ID`), giữ tập ở `ready_for_review` để người dùng xác nhận qua Telegram khi bài lên sóng (hoặc khi xác nhận trực tiếp).
+   - Khi tiếp quản lượt cũ đã có dấu `post-CODE`, chỉ đối chiếu và ghi kết quả nếu dấu chưa có file sự kiện; không chạy lại thao tác lên lịch.
+
+**Phục hồi trước khi bấm Lên lịch:** Chỉ khi chủ phiên trực tiếp xác nhận đúng tập, lượt cũ đã kết thúc, chưa hề gửi thao tác bấm `Lên lịch` và cho phép mở khóa, mới chạy `node scripts/tiktok-draft.mjs cancel-post CODE ATTEMPT_ID`. Lệnh yêu cầu biên nhận `schedule_not_clicked` (hoặc `private_not_clicked`) của đúng dấu; nếu chưa có biên nhận, chỉ ghi loại này khi có xác nhận chắc chắn như trên. Không suy ra chưa bấm chỉ vì danh sách chưa hiện bài. Lệnh lưu lại dấu cũ, không lên lịch; chạy lại từ `select schedule` khi người dùng yêu cầu. Không dùng lệnh này cho `schedule_uncertain` hay bài đã lên lịch/đã đăng.
+
+## 4. Chỉ lưu bản nháp khi được yêu cầu
+
+`node scripts/tiktok-draft.mjs reserve CODE BUNDLE` kiểm lại bộ ảnh và giữ chỗ. Chỉ tiếp tục nếu trả `id` và nút `Lưu bản nháp`/`Save draft` được xác định chắc, đang bật. Giữ `id` để ghi kết quả. Nếu không thể lưu, báo `draft_unavailable`; nếu tập đổi, báo `invalid_bundle`; nếu có dấu lần khác, báo `existing_draft` hoặc `existing_post`. Không tự sửa quyền hay trạng thái để vượt qua.
+
+Bấm đúng `Lưu bản nháp` một lần. Chờ TikTok hiện mục `Bản nháp` và mục mới có tiêu đề khớp (hoặc mở lại danh sách bản nháp để xác minh mà không bấm lưu lại). Không coi cửa sổ đóng, toast chung hoặc nút bị mờ là thành công. Nếu thấy mục mới, ghi `saved`; nếu điều khiển bị gián đoạn, lỗi sau khi giữ chỗ hoặc chưa thấy mục mới, ghi `uncertain draft_unconfirmed`. Dù kết quả không rõ, không bấm lần hai, không bỏ dấu `attempt-CODE`. Nếu phiên bị ngắt trước khi ghi kết quả, lấy `attemptId` từ `select` với kết quả `existing_draft`, đối chiếu danh sách bản nháp và chỉ ghi kết quả cho dấu đó nếu chưa có file sự kiện; không mở lại luồng upload để xác minh. Muốn chạy lại một tập đã có dấu, cần người dùng kiểm bản nháp cũ và cho phép xử lý dấu riêng; bản nháp hết hạn hoặc bị xóa không tự mở khóa.
+
+## 5. Báo Telegram và bàn giao
+
+Dùng đúng **một** lệnh theo kết quả cuối; `CODE` là mã tập, hoặc `-` nếu chưa chọn được. `ATTEMPT_ID` là `id` của lượt giữ chỗ đang ghi kết quả, không lấy mã từ một lượt mới.
+
+```sh
+node scripts/tiktok-draft.mjs record CODE scheduled - ATTEMPT_ID
+node scripts/tiktok-draft.mjs record CODE schedule_blocked REASON
+node scripts/tiktok-draft.mjs record CODE schedule_not_clicked REASON ATTEMPT_ID
+node scripts/tiktok-draft.mjs record CODE schedule_uncertain REASON ATTEMPT_ID
+node scripts/tiktok-draft.mjs record CODE saved - ATTEMPT_ID
+node scripts/tiktok-draft.mjs record CODE blocked REASON
+node scripts/tiktok-draft.mjs record CODE uncertain draft_unconfirmed ATTEMPT_ID
+```
+
+`schedule_not_clicked` chỉ nhận `browser_unavailable`, `foreground_required`, `login_required`, `verification_required`, `privacy_unconfirmed`, `schedule_unavailable` hoặc `unknown_ui`. Không dùng `post_unconfirmed` hay `schedule_unconfirmed` cho trạng thái này.
+
+`schedule_uncertain` nhận `post_unconfirmed`, `privacy_unconfirmed`, `schedule_unconfirmed` hoặc `unknown_ui`.
+
+Mã `REASON` trước khi giữ chỗ: `no_candidate`, `invalid_bundle`, `browser_unavailable`, `foreground_required`, `login_required`, `verification_required`, `photo_unavailable`, `upload_failed`, `saved_sound_unavailable`, `draft_unavailable`, `existing_draft`, `existing_post`, `privacy_unconfirmed`, `schedule_unavailable`, `unknown_ui`. Với UI đổi không nhận ra, không bấm đoán. Lệnh chỉ ghi sự kiện cục bộ. Nếu ghi lỗi, không gọi Telegram trực tiếp hay tạo UUID mới để bù; báo lỗi bàn giao trong phiên.
+
+Bot hiện có sẽ báo private chat chủ bot. Tin `scheduled` ghi mã, tiêu đề tập, thời gian đã lên lịch và có nút **Đã đăng bài**: khi bài đã lên sóng trên TikTok (hoặc khi xác nhận hoàn tất), người dùng bấm nút để đánh dấu tập `published`. Tin lưu bản nháp, dừng hoặc chưa xác minh không có nút này. Agent không bấm thay. Dùng `id` lệnh trả về để kiểm biên nhận theo [tài liệu Telegram](../../../docs/telegram.md#thông-báo-tiktok). Có `message_id` thì báo Telegram đã xác nhận; chưa có thì báo đang chờ/chưa xác minh (kiểm `pm2 status buddhism-telegram` khi cần, không khởi chạy bot thứ hai hay xóa biên nhận). Kết thúc với mã tập, kết quả TikTok/thời gian lên lịch/quyền xem và kết quả Telegram; nhánh chỉ lưu phải nêu chưa đăng. Nếu có yêu cầu xác minh, báo bước người dùng cần tự làm, không đưa thông tin đăng nhập vào chat hoặc record.

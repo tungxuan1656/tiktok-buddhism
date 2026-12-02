@@ -12,7 +12,7 @@ import { draw, recoverAttempt } from '../scripts/draw-image.mjs';
 import { exportSlide } from '../scripts/export-slide.mjs';
 import { bundleTag, episodeBundle, readEpisode, writeEpisode } from '../scripts/lib/episode.mjs';
 import { LOOKAHEAD_LOCK, withEpisodeLock } from '../scripts/lib/lock.mjs';
-import { recordTikTokDraft, runTikTokWorkflow } from '../scripts/tiktok-draft.mjs';
+import { computeScheduleSlot, recordTikTokDraft, runTikTokWorkflow } from '../scripts/tiktok-draft.mjs';
 import { Telegram } from '../telegram/api.mjs';
 import { Bot, openDelivery, splitChunks } from '../telegram/bot.mjs';
 import { pollUpdates } from '../telegram/main.mjs';
@@ -230,6 +230,90 @@ test('a private post reservation can be archived only after confirming no click'
   await run('record', code, 'private_uncertain', 'post_unconfirmed', newId);
   await assert.rejects(run('cancel-post', code, newId), /confirmed no-click/);
   await assert.rejects(reserve(), /existing_post/);
+});
+
+test('computes TikTok schedule slots from 19:30 with 5-minute spacing and midnight rollover', () => {
+  assert.deepEqual(
+    computeScheduleSlot({ now: '2026-12-02T15:20:51+07:00', after: '2026-12-01T20:33:00+07:00' }),
+    { scheduledAt: '2026-12-02T19:30:00+07:00', date: '2026-12-02', time: '19:30', daysAhead: 0, available: true },
+  );
+  assert.equal(computeScheduleSlot({ now: '2026-12-02T19:22:10+07:00' }).scheduledAt, '2026-12-02T19:40:00+07:00');
+  assert.equal(
+    computeScheduleSlot({ now: '2026-12-02T15:30:00+07:00', after: '2026-12-02T19:30:00+07:00' }).scheduledAt,
+    '2026-12-02T19:35:00+07:00',
+  );
+  assert.equal(
+    computeScheduleSlot({ now: '2026-12-02T15:30:00+07:00', after: '2026-12-02T23:55:00+07:00' }).scheduledAt,
+    '2026-12-03T19:30:00+07:00',
+  );
+  assert.equal(computeScheduleSlot({ now: '2026-12-02T23:41:00+07:00' }).scheduledAt, '2026-12-03T19:30:00+07:00');
+  assert.equal(
+    computeScheduleSlot({ now: '2026-12-02T15:30:00+07:00', after: '2027-01-01T23:55:00+07:00' }).available,
+    false,
+  );
+});
+
+test('schedules consecutive episodes 5 minutes apart, supports no-click recovery, and notifies Telegram with publish button', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'buddhism-schedule-'));
+  t.after(() => rm(root, { force: true, recursive: true }));
+  const episodesRoot = join(root, 'episodes');
+  await mkdir(episodesRoot);
+  for (const [index, title] of [[1, 'Tập một'], [2, 'Tập hai']]) {
+    const { dir } = await createEpisode(episodesRoot, title, `Nội dung ${index}`);
+    await writeEpisode(dir, {
+      ...await readEpisode(dir),
+      slides: [{ text: `Trang ${index}`, scene: 'A quiet scene', scene_type: 'concept', characters: [] }],
+    });
+    await changeEpisode(dir, 'lock');
+    await fill(dir, 1);
+  }
+  await mkdir(join(root, '.telegram'), { mode: 0o700 });
+  const now = new Date('2026-12-02T15:20:00+07:00');
+  const run = (...args) => runTikTokWorkflow(args, root, { now });
+
+  const first = await run('select', 'schedule');
+  assert.equal(first.code, 'T1');
+  assert.equal(first.lastScheduledAt, null);
+  assert.equal(first.scheduledAt, '2026-12-02T19:30:00+07:00');
+  await assert.rejects(run('reserve-post', 'T1', first.bundle, '-', '2026-12-02T19:25:00+07:00'), /Usage:/);
+  await assert.rejects(run('reserve-post', 'T1', first.bundle, '-', '2026-12-02T19:32:00+07:00'), /Usage:/);
+  const { id: firstId, scheduledAt } = await run('reserve-post', 'T1', first.bundle, '-', first.scheduledAt);
+  assert.equal(scheduledAt, '2026-12-02T19:30:00+07:00');
+  assert.deepEqual(await run('select', 'schedule'), { code: 'T1', status: 'blocked', reason: 'existing_post', attemptId: firstId });
+  await run('record', 'T1', 'scheduled', '-', firstId);
+  assert.equal((await readEpisode(join(episodesRoot, 'T1'))).status, 'ready_for_review');
+
+  const second = await run('select', 'schedule');
+  assert.equal(second.code, 'T2');
+  assert.equal(second.lastScheduledAt, '2026-12-02T19:30:00+07:00');
+  assert.equal(second.scheduledAt, '2026-12-02T19:35:00+07:00');
+  const withRemote = await run('select', 'schedule', '--after', '2026-12-02T19:42:00+07:00');
+  assert.equal(withRemote.scheduledAt, '2026-12-02T19:50:00+07:00');
+  assert.equal((await run('slot', '2026-12-02T19:42:00+07:00')).scheduledAt, '2026-12-02T19:50:00+07:00');
+  await assert.rejects(run('reserve-post', 'T2', second.bundle, '-', '2026-12-02T19:30:00+07:00'), /schedule_unavailable/);
+
+  const { id: cancelledId } = await run('reserve-post', 'T2', second.bundle, '-', second.scheduledAt);
+  await run('record', 'T2', 'schedule_not_clicked', 'schedule_unavailable', cancelledId);
+  await run('cancel-post', 'T2', cancelledId);
+  const { id: secondId } = await run('reserve-post', 'T2', second.bundle, '-', '2026-12-02T19:40:00+07:00');
+  await run('record', 'T2', 'schedule_uncertain', 'schedule_unconfirmed', secondId);
+  await assert.rejects(run('cancel-post', 'T2', secondId), /confirmed no-click/);
+
+  const fixture = mock(episodesRoot);
+  t.after(fixture.delivery.close);
+  fixture.bot.tiktokDraftSpool = join(root, '.telegram', 'tiktok-draft');
+  await fixture.bot.scanTikTokDrafts();
+  assert.deepEqual(fixture.messages.toSorted(), [
+    'TikTok T1 — Tập một: đã lên lịch đăng công khai lúc 19:30 02/12/2026. Sau khi bài lên sóng trên TikTok, bấm Đã đăng bài.',
+    'TikTok T2: chưa xác minh được lịch đăng hoặc quyền xem (schedule_unconfirmed).',
+    'TikTok T2: đã dừng trước khi bấm Lên lịch (schedule_unavailable).',
+  ]);
+  const button = fixture.sentMessages.find(message => message.reply_markup).reply_markup.inline_keyboard[0][0];
+  assert.deepEqual(button, { text: 'Đã đăng bài', callback_data: `publish:T1:${bundleTag(first.bundle)}` });
+  await fixture.bot.update(cbUpdate(1, button.callback_data));
+  assert.equal((await readEpisode(join(episodesRoot, 'T1'))).status, 'published');
+  assert.equal((await run('slot')).lastScheduledAt, '2026-12-02T19:30:00+07:00');
+  assert.equal((await run('slot')).scheduledAt, '2026-12-02T19:35:00+07:00');
 });
 
 test('notifies TikTok draft and private post events to the owner once and ignores invalid or symlink events', async t => {

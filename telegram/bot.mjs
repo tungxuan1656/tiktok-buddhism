@@ -22,9 +22,17 @@ const CURSOR_TTL_MS = 5 * 24 * 60 * 60 * 1000;
 const TIKTOK_NOTICES_PER_SCAN = 3;
 const TIKTOK_RESULTS = {
   saved: 'đã lưu bản nháp', blocked: 'dừng trước khi lưu bản nháp', uncertain: 'chưa xác minh được bản nháp',
+  scheduled: 'đã lên lịch đăng công khai',
+  schedule_blocked: 'không lên lịch trong lượt này',
+  schedule_uncertain: 'chưa xác minh được lịch đăng hoặc quyền xem',
+  schedule_not_clicked: 'đã dừng trước khi bấm Lên lịch',
   private_posted: 'đã đăng ở chế độ Chỉ mình bạn', private_blocked: 'không đăng trong lượt này',
   private_uncertain: 'chưa xác minh được bài đăng hoặc quyền xem',
   private_not_clicked: 'đã dừng trước khi bấm Đăng',
+};
+const formatScheduledTime = scheduledAt => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):00\+07:00$/.exec(scheduledAt ?? '');
+  return match ? `${match[4]}:${match[5]} ${match[3]}/${match[2]}/${match[1]}` : '';
 };
 
 const viewMarkup = code => ({ inline_keyboard: [[{ text: 'Xem nội dung', callback_data: `view:${code}` }]] });
@@ -318,12 +326,16 @@ export class Bot {
           const code = event.code ? ` ${event.code}` : '';
           const title = event.title ? ` — ${event.title}` : '';
           const reason = event.reason ? ` (${event.reason})` : '';
-          const message = `TikTok${code}${title}: ${TIKTOK_RESULTS[event.status]}${reason}.`;
+          const when = event.status === 'scheduled' ? formatScheduledTime(event.scheduledAt) : '';
+          const message = `TikTok${code}${title}: ${TIKTOK_RESULTS[event.status]}${when ? ` lúc ${when}` : ''}${reason}.`;
           remaining--;
-          if (event.status === 'private_posted') {
+          if (event.status === 'scheduled') {
+            await this.notice(key, `${message} Sau khi bài lên sóng trên TikTok, bấm Đã đăng bài.`, publishMarkup(event.code, bundleTag(event.bundle)));
+          } else if (event.status === 'private_posted') {
             await this.notice(key, `${message} Sau khi đăng chính thức trên TikTok, bấm Đã đăng bài.`, publishMarkup(event.code, bundleTag(event.bundle)));
           } else {
-            await this.notice(key, event.status.startsWith('private_') ? message : `${message} Không đăng bài.`);
+            const draftOnly = event.status === 'saved' || event.status === 'blocked' || event.status === 'uncertain';
+            await this.notice(key, draftOnly ? `${message} Không đăng bài.` : message);
           }
         } catch { this.log('Could not process a TikTok draft notification event.'); }
       }
