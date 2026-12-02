@@ -1,10 +1,12 @@
-import { readdir } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { lstat, open, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { changeEpisode } from '../scripts/episode-tools.mjs';
 import { assertEpisodeIdentity, bundleTag, deliverableStatus, episodeBundle, EpisodeStateError, imageBytes, isEpisodeCode, readEpisode } from '../scripts/lib/episode.mjs';
 import { withEpisodeLock } from '../scripts/lib/lock.mjs';
 import { attemptState, imageError, LOOKAHEAD_GUARD, LookaheadStateError, lookaheadCanReview, statIfPresent } from '../scripts/lib/resume.mjs';
+import { TIKTOK_DRAFT_ID, validTikTokDraftResult } from '../scripts/tiktok-draft.mjs';
 import { TelegramError } from './api.mjs';
 
 const states = { draft: 'đang soạn hoặc chỉnh', locked: 'đang làm ảnh', ready_for_review: 'đã xong, chờ đăng' };
@@ -17,6 +19,13 @@ const MAX_MESSAGE_CHARS = 3900;
 const graphemeSegmenter = new Intl.Segmenter('vi', { granularity: 'grapheme' });
 // A fetched update can already be a day old; Telegram resets IDs after a week of inactivity.
 const CURSOR_TTL_MS = 5 * 24 * 60 * 60 * 1000;
+const TIKTOK_NOTICES_PER_SCAN = 3;
+const TIKTOK_RESULTS = {
+  saved: 'đã lưu bản nháp', blocked: 'dừng trước khi lưu bản nháp', uncertain: 'chưa xác minh được bản nháp',
+  private_posted: 'đã đăng ở chế độ Chỉ mình bạn', private_blocked: 'không đăng trong lượt này',
+  private_uncertain: 'chưa xác minh được bài đăng hoặc quyền xem',
+  private_not_clicked: 'đã dừng trước khi bấm Đăng',
+};
 
 const viewMarkup = code => ({ inline_keyboard: [[{ text: 'Xem nội dung', callback_data: `view:${code}` }]] });
 const publishMarkup = (code, tag) => ({ inline_keyboard: [[{ text: 'Đã đăng bài', callback_data: `publish:${code}:${tag}` }]] });
@@ -96,10 +105,11 @@ export function openDelivery(path) {
 }
 
 export class Bot {
-  constructor({ root, telegram, delivery, log = console.warn }) {
+  constructor({ root, telegram, delivery, tiktokDraftSpool, log = console.warn }) {
     this.root = root;
     this.telegram = telegram;
     this.delivery = delivery;
+    this.tiktokDraftSpool = tiktokDraftSpool;
     this.log = log;
     this.scanned = new Map();
   }
@@ -283,6 +293,45 @@ export class Bot {
     }
   }
 
+  async scanTikTokDrafts() {
+    if (!this.tiktokDraftSpool || this.telegram.signal?.aborted) return;
+    try {
+      const dir = await lstat(this.tiktokDraftSpool);
+      if (!dir.isDirectory() || (dir.mode & 0o077)) return;
+      let remaining = TIKTOK_NOTICES_PER_SCAN;
+      for (const entry of await readdir(this.tiktokDraftSpool, { withFileTypes: true })) {
+        if (!remaining || this.telegram.signal?.aborted) break;
+        const id = entry.name.slice(0, -5);
+        if (!entry.isFile() || !entry.name.endsWith('.json') || !TIKTOK_DRAFT_ID.test(id)) continue;
+        const key = `tiktok-draft:${id}`;
+        if (this.delivery.noticeStatus(key) !== 'due') continue;
+        try {
+          const file = await open(join(this.tiktokDraftSpool, entry.name), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+          let raw;
+          try {
+            const stat = await file.stat();
+            if (!stat.isFile() || stat.size > 768) continue;
+            raw = await file.readFile('utf8');
+          } finally { await file.close(); }
+          const event = JSON.parse(raw);
+          if (!validTikTokDraftResult(event)) continue;
+          const code = event.code ? ` ${event.code}` : '';
+          const title = event.title ? ` — ${event.title}` : '';
+          const reason = event.reason ? ` (${event.reason})` : '';
+          const message = `TikTok${code}${title}: ${TIKTOK_RESULTS[event.status]}${reason}.`;
+          remaining--;
+          if (event.status === 'private_posted') {
+            await this.notice(key, `${message} Sau khi đăng chính thức trên TikTok, bấm Đã đăng bài.`, publishMarkup(event.code, bundleTag(event.bundle)));
+          } else {
+            await this.notice(key, event.status.startsWith('private_') ? message : `${message} Không đăng bài.`);
+          }
+        } catch { this.log('Could not process a TikTok draft notification event.'); }
+      }
+    } catch (error) {
+      if (error.code !== 'ENOENT') this.log('Could not scan TikTok draft notification events.');
+    }
+  }
+
   async notice(key, message, replyMarkup) {
     const status = this.delivery.noticeStatus(key);
     if (status !== 'due') return status === 'settled';
@@ -309,6 +358,7 @@ export class Bot {
   }
 
   async scan() {
+    await this.scanTikTokDrafts();
     for (const code of await this.codes()) {
       if (this.telegram.signal?.aborted) break;
       const dir = join(this.root, code);

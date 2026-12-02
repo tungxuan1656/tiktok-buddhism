@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
@@ -12,6 +12,7 @@ import { draw, recoverAttempt } from '../scripts/draw-image.mjs';
 import { exportSlide } from '../scripts/export-slide.mjs';
 import { bundleTag, episodeBundle, readEpisode, writeEpisode } from '../scripts/lib/episode.mjs';
 import { LOOKAHEAD_LOCK, withEpisodeLock } from '../scripts/lib/lock.mjs';
+import { recordTikTokDraft, runTikTokWorkflow } from '../scripts/tiktok-draft.mjs';
 import { Telegram } from '../telegram/api.mjs';
 import { Bot, openDelivery, splitChunks } from '../telegram/bot.mjs';
 import { pollUpdates } from '../telegram/main.mjs';
@@ -117,6 +118,193 @@ const cbUpdate = (id, data, { from = 100, isBot = false, type = 'private', chat 
     from: { id: from, is_bot: isBot },
     message: { message_id: messageId, from: { id: 999, is_bot: true }, chat: { type, id: chat } },
   },
+});
+
+async function setupTikTok(t, title, texts = ['A page.']) {
+  const { root, dir } = await setup(t, title, texts);
+  const episodeDir = join(root, 'episodes', 'T1');
+  await mkdir(join(root, 'episodes'));
+  await rename(dir, episodeDir);
+  await fill(episodeDir, texts.length);
+  await mkdir(join(root, '.telegram'), { mode: 0o700 });
+  return { root, episodeDir, run: (...args) => runTikTokWorkflow(args, root) };
+}
+
+test('pins a single private post and only marks the episode published after the owner confirms', async t => {
+  const title = 'KHÓ LÀM';
+  const { root, episodeDir, run } = await setupTikTok(t, title);
+  const draft = await run('select');
+  const { id: draftId } = await run('reserve', draft.code, draft.bundle);
+  const pendingDraft = { code: draft.code, status: 'blocked', reason: 'existing_draft', attemptId: draftId };
+  assert.deepEqual(await run('select'), pendingDraft);
+  assert.deepEqual(await run('select', 'private'), pendingDraft);
+  await run('record', draft.code, 'saved', '-', draftId);
+  const post = await run('select', 'private');
+  assert.equal(post.status, 'ready');
+  assert.equal(post.priorDraft, draftId);
+  assert.equal(post.bundle, draft.bundle);
+  await assert.rejects(run('reserve-post', post.code, '0'.repeat(64), draftId), /bundle changed/);
+  await assert.rejects(run('reserve-post', post.code, post.bundle, '-'), /existing_draft/);
+  const reserve = () => run('reserve-post', post.code, post.bundle, draftId);
+  const attempts = await Promise.allSettled([reserve(), reserve()]);
+  const accepted = attempts.filter(attempt => attempt.status === 'fulfilled');
+  assert.equal(accepted.length, 1);
+  const { id: postId } = accepted[0].value;
+  assert.deepEqual(await run('select', 'private'), { code: post.code, status: 'blocked', reason: 'existing_post', attemptId: postId });
+  assert.equal((await run('select')).reason, 'existing_post');
+  assert.deepEqual(await run('record', post.code, 'private_posted', '-', postId), { id: postId });
+  await assert.rejects(run('cancel-post', post.code, postId), /confirmed no-click/);
+  await assert.rejects(run('record', post.code, 'private_uncertain', 'post_unconfirmed', postId), { code: 'EEXIST' });
+  const fixture = mock(join(root, 'episodes'));
+  t.after(fixture.delivery.close);
+  fixture.bot.tiktokDraftSpool = join(root, '.telegram', 'tiktok-draft');
+  await fixture.bot.scanTikTokDrafts();
+  assert.deepEqual(fixture.messages.toSorted(), [
+    `TikTok T1 — ${title}: đã đăng ở chế độ Chỉ mình bạn. Sau khi đăng chính thức trên TikTok, bấm Đã đăng bài.`,
+    'TikTok T1: đã lưu bản nháp. Không đăng bài.',
+  ]);
+  const button = fixture.sentMessages.find(message => message.reply_markup).reply_markup.inline_keyboard[0][0];
+  assert.deepEqual(button, { text: 'Đã đăng bài', callback_data: `publish:T1:${bundleTag(post.bundle)}` });
+  assert.equal((await readEpisode(episodeDir)).status, 'ready_for_review');
+  await fixture.bot.update(cbUpdate(1, button.callback_data, { from: 200 }));
+  assert.equal((await readEpisode(episodeDir)).status, 'ready_for_review');
+  await fixture.bot.update(cbUpdate(2, button.callback_data));
+  assert.equal((await readEpisode(episodeDir)).status, 'published');
+  assert.equal(fixture.edits.at(-1).reply_markup.inline_keyboard[0][0].text, '✓ Đã đăng bài');
+});
+
+test('does not reuse a saved TikTok draft after a non-cover slide changes', async t => {
+  const { episodeDir, run } = await setupTikTok(t, 'Title', ['Cover', 'Old page.']);
+  const draft = await run('select');
+  const { id } = await run('reserve', draft.code, draft.bundle);
+  await run('record', draft.code, 'saved', '-', id);
+  await changeEpisode(episodeDir, 'reopen');
+  const episode = await readEpisode(episodeDir);
+  episode.slides[1].text = 'Revised page.';
+  await writeEpisode(episodeDir, episode);
+  await changeEpisode(episodeDir, 'lock');
+  const image = await draw({ episodeDir, slide: 2, request: async () => new Response(png()) });
+  await exportSlide(episodeDir, relative(episodeDir, image), 'Visually checked');
+  await changeEpisode(episodeDir, 'finalize');
+  const revised = await episodeBundle(episodeDir);
+  assert.notEqual(revised.key, draft.bundle);
+  assert.equal((await run('select', 'private')).reason, 'existing_draft');
+  await assert.rejects(run('reserve-post', draft.code, revised.key, id), /existing_draft/);
+});
+
+test('a draft save and a fresh private post cannot both reserve the same episode', async t => {
+  const { run } = await setupTikTok(t, 'Title');
+  const selected = await run('select', 'private');
+  assert.equal(selected.priorDraft, null);
+  const [draft, post] = await Promise.allSettled([
+    run('reserve', selected.code, selected.bundle),
+    run('reserve-post', selected.code, selected.bundle, '-'),
+  ]);
+  if (draft.status === 'fulfilled') {
+    assert.equal(post.status, 'rejected');
+    assert.match(post.reason.message, /existing_draft/);
+  } else {
+    assert.equal(post.status, 'fulfilled');
+    assert.match(draft.reason.message, /existing_post/);
+  }
+});
+
+test('a private post reservation can be archived only after confirming no click', async t => {
+  const { root, run } = await setupTikTok(t, 'Title');
+  const { code, bundle } = await run('select', 'private');
+  const reserve = () => run('reserve-post', code, bundle, '-');
+  const { id } = await reserve();
+  await assert.rejects(run('record', code, 'private_not_clicked', 'post_unconfirmed', id), /Invalid TikTok draft result/);
+  await assert.rejects(run('cancel-post', code, id), /confirmed no-click/);
+  await run('record', code, 'private_not_clicked', 'privacy_unconfirmed', id);
+  await assert.rejects(reserve(), /existing_post/);
+  assert.deepEqual(await run('cancel-post', code, id), { id });
+  const spool = join(root, '.telegram', 'tiktok-draft');
+  assert.match(await readFile(join(spool, `cancelled-post-${code}-${id}`), 'utf8'), new RegExp(`^${id}\\n`));
+  const event = JSON.parse(await readFile(join(spool, `${id}.json`), 'utf8'));
+  assert.equal(event.status, 'private_not_clicked');
+  const { id: newId } = await reserve();
+  assert.notEqual(newId, id);
+  await assert.rejects(run('record', code, 'private_posted', '-', id), /active reservation/);
+  await assert.rejects(run('cancel-post', code, id), /active reservation/);
+  await run('record', code, 'private_uncertain', 'post_unconfirmed', newId);
+  await assert.rejects(run('cancel-post', code, newId), /confirmed no-click/);
+  await assert.rejects(reserve(), /existing_post/);
+});
+
+test('notifies TikTok draft and private post events to the owner once and ignores invalid or symlink events', async t => {
+  const { root } = await setup(t, 'Draft notice fixture', ['A page.']);
+  const spool = join(root, 'tiktok-draft');
+  await mkdir(spool, { mode: 0o700 });
+  const id = '123e4567-e89b-42d3-a456-426614174000';
+  await writeFile(join(spool, 'attempt-T48'), `${id}\n`, { mode: 0o600 });
+  assert.equal(recordTikTokDraft(spool, { code: 'T48', status: 'saved', reason: null, attemptId: id }), id);
+  assert.throws(() => recordTikTokDraft(spool, { code: 'T48', status: 'uncertain', reason: 'draft_unconfirmed', attemptId: id }), { code: 'EEXIST' });
+  assert.throws(() => recordTikTokDraft(spool, { code: null, status: 'saved', reason: null }), /Invalid TikTok draft result/);
+  await writeFile(join(spool, '123e4567-e89b-42d3-a456-426614174001.json'), JSON.stringify({ code: 'T48', status: 'saved', reason: 'arbitrary_secret' }));
+  await writeFile(join(root, 'private-secret'), 'must not be sent');
+  await symlink(join(root, 'private-secret'), join(spool, '123e4567-e89b-42d3-a456-426614174002.json'));
+  recordTikTokDraft(spool, { code: 'T49', status: 'blocked', reason: 'verification_required' });
+  assert.throws(() => recordTikTokDraft(spool, { code: 'T48', status: 'private_posted', reason: null, attemptId: id }), /active reservation/);
+  const bundle = 'a'.repeat(64);
+  const postedId = '123e4567-e89b-42d3-a456-426614174003';
+  await writeFile(join(spool, 'post-T50'), `${postedId}\n${bundle}\n`, { mode: 0o600 });
+  recordTikTokDraft(spool, { code: 'T50', status: 'private_posted', reason: null, attemptId: postedId });
+  assert.deepEqual(JSON.parse(await readFile(join(spool, `${postedId}.json`), 'utf8')), { code: 'T50', status: 'private_posted', reason: null, bundle });
+  await writeFile(join(spool, '123e4567-e89b-42d3-a456-426614174005.json'), JSON.stringify({ code: 'T53', status: 'private_posted', reason: null }));
+  const uncertainId = '123e4567-e89b-42d3-a456-426614174004';
+  await writeFile(join(spool, 'post-T51'), `${uncertainId}\n`, { mode: 0o600 });
+  recordTikTokDraft(spool, { code: 'T51', status: 'private_uncertain', reason: 'post_unconfirmed', attemptId: uncertainId });
+  recordTikTokDraft(spool, { code: 'T52', status: 'private_blocked', reason: 'privacy_unconfirmed' });
+  const notClickedId = '123e4567-e89b-42d3-a456-426614174006';
+  await writeFile(join(spool, 'post-T54'), `${notClickedId}\n${bundle}\n`, { mode: 0o600 });
+  recordTikTokDraft(spool, { code: 'T54', status: 'private_not_clicked', reason: 'unknown_ui', attemptId: notClickedId });
+
+  const fixture = mock(root);
+  t.after(fixture.delivery.close);
+  fixture.bot.tiktokDraftSpool = spool;
+  await fixture.bot.scan();
+  await fixture.bot.scan();
+  assert.deepEqual(fixture.messages.sort(), [
+    'TikTok T48: đã lưu bản nháp. Không đăng bài.',
+    'TikTok T49: dừng trước khi lưu bản nháp (verification_required). Không đăng bài.',
+    'TikTok T50: đã đăng ở chế độ Chỉ mình bạn. Sau khi đăng chính thức trên TikTok, bấm Đã đăng bài.',
+    'TikTok T51: chưa xác minh được bài đăng hoặc quyền xem (post_unconfirmed).',
+    'TikTok T52: không đăng trong lượt này (privacy_unconfirmed).',
+    'TikTok T54: đã dừng trước khi bấm Đăng (unknown_ui).',
+  ]);
+  assert.deepEqual(fixture.callOrder, Array(6).fill('sendMessage'));
+  assert.deepEqual(fixture.sentMessages.filter(message => message.reply_markup).map(message => message.reply_markup.inline_keyboard[0][0].callback_data), [`publish:T50:${bundleTag(bundle)}`]);
+  assert.equal(fixture.delivery.noticeStatus(`tiktok-draft:${id}`), 'settled');
+  const restart = mock(root);
+  t.after(restart.delivery.close);
+  restart.bot.tiktokDraftSpool = spool;
+  await restart.bot.scan();
+  assert.deepEqual(restart.callOrder, []);
+});
+
+test('handles an owner command before draining a backlog of TikTok notices', async t => {
+  const { root } = await setup(t, 'Command fixture', ['A page.']);
+  const spool = join(root, 'tiktok-draft');
+  await mkdir(spool, { mode: 0o700 });
+  for (let n = 2; n <= 7; n++) {
+    recordTikTokDraft(spool, { code: `T${n}`, status: 'private_blocked', reason: 'unknown_ui' });
+  }
+  const { bot, delivery, messages } = mock(root);
+  t.after(delivery.close);
+  bot.tiktokDraftSpool = spool;
+  const controller = new AbortController();
+  let polls = 0;
+  const telegram = { poll: async () => {
+    if (++polls === 1) return [update(1, '/episodes')];
+    controller.abort();
+    return [];
+  } };
+  await pollUpdates({ bot, delivery, telegram, signal: controller.signal });
+  assert.equal(polls, 2);
+  assert.equal(messages.length, 7);
+  assert.match(messages[3], /^Danh sách tập:\nT1:/);
+  assert.equal(messages.filter(message => message.startsWith('TikTok')).length, 6);
 });
 
 test('notifies completion with view button, supports case-insensitive get, and handles publish callback safely', async t => {
@@ -363,7 +551,8 @@ test('splits long copyable caption on Unicode grapheme boundaries and attaches p
   assert.ok(chunks.every(chunk => chunk.isWellFormed()));
 
   const longSlides = Array.from({ length: 20 }, (_, i) => `Câu dài số ${i + 1}: ${'a'.repeat(240)}.`);
-  const request = `Mở đầu\r\n\r\n${emojiLine}  \n${'a\u0301' + '\u0301'.repeat(4100)}\nKết bài.  `;
+  const combiningLine = `a${'\u0301'.repeat(4101)}`;
+  const request = `Mở đầu\r\n\r\n${emojiLine}  \n${combiningLine}\nKết bài.  `;
   const { root, dir } = await setup(t, 'Bài dài', longSlides, { request });
   await fill(dir, 20);
   const { bot, delivery, sentMessages, photoCalls } = mock(root);
@@ -958,7 +1147,8 @@ test('a legacy cursor probes without acknowledging conflicting updates or erasin
   const handled = [];
   const telegram = { poll: async offset => {
     offsets.push(offset);
-    return offsets.length === 1 ? [update(500, 'get t1')] : offsets.length === 2 ? [] : [update(3, '', 200)];
+    if (offsets.length === 1) return [update(500, 'get t1')];
+    return offsets.length === 2 ? [] : [update(3, '', 200)];
   } };
   await pollUpdates({ telegram, delivery, signal: controller.signal, log: message => logs.push(message),
     bot: { scan: async () => {}, update: async (item, fetchedAt) => {

@@ -76,7 +76,7 @@ export async function main() {
   await withEpisodeLock(state, async () => {
     const telegram = new Telegram(token, owner, { signal: controller.signal });
     const delivery = openDelivery(join(state, 'delivery.sqlite'));
-    const bot = new Bot({ root: join(REPO_ROOT, 'episodes'), telegram, delivery });
+    const bot = new Bot({ root: join(REPO_ROOT, 'episodes'), telegram, delivery, tiktokDraftSpool: join(state, 'tiktok-draft') });
     try {
       console.log('Telegram delivery bot started.');
       await pollUpdates({ telegram, bot, delivery, signal: controller.signal });

@@ -19,5 +19,6 @@ Khi có log sẵn và số liệu cùng cách tính, so nhanh với T36 để bi
 ## Sửa và trạng thái
 
 - Được yêu cầu sửa: chạy `reopen` với cùng thư mục, sửa kịch bản hoặc ghi lỗi cụ thể với ảnh cần sửa; nếu sửa nội dung để copy, cập nhật `request`. Khóa lại rồi theo handoff. Nội dung/trang và mẫu không đổi giữ nguyên biên bản. Bot không gửi bộ ảnh khi đang sửa.
+- Khi người dùng gọi [`/skill:tiktok-private`](../.agents/skills/tiktok-private/SKILL.md), mặc định chọn tập nhỏ nhất chưa đăng và đăng với quyền `Chỉ mình bạn` để duyệt trên điện thoại; chỉ lưu bản nháp nếu được yêu cầu. Hoàn thành tập không tự kích hoạt đăng. Không công khai bài hay đổi trạng thái tập khi đăng riêng tư để duyệt.
 - `publish` chỉ chạy khi người dùng bấm nút “Đã đăng bài” trên Telegram hoặc xác nhận đúng thành phẩm đã đăng trong phiên agent (ghi xác nhận vào `notes.md`); hoàn thành (`ready_for_review`) không đồng nghĩa đã đăng. Không còn trạng thái trung gian `approved`.
 - Lưu kịch bản, nguồn/ghi chú, mẫu đã ghim, ảnh chốt, biên bản và dữ liệu cần phục hồi. Không tạo revision/snapshot kịch bản thứ hai. Không xóa dữ liệu khi API hay chuyển giao chưa rõ; không tự dọn hồ sơ lịch sử. Git không theo dõi dữ liệu tập.
