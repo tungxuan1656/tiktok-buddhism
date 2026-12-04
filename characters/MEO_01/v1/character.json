@@ -1,0 +1,43 @@
+{
+  "id": "MEO_01",
+  "name": "Con mèo (thiết kế minh họa)",
+  "aliases": [
+    "con mèo",
+    "mèo",
+    "mèo ta"
+  ],
+  "version": "v1",
+  "status": "generated",
+  "identity": {
+    "face": "Mặt mèo ta thon gọn tự nhiên, mõm ngắn màu kem ngà nhạt, mũi hồng đất nhạt, hai tai nhọn dựng cân đối, đôi mắt màu nâu hổ phách tinh nhanh, vài ria mảnh tự nhiên.",
+    "hair": "Bộ lông ngắn mượt màu vàng đất cát ấm có các vằn mướp mảnh màu nâu dịu dọc trán, sống lưng, sườn, chân và đuôi; vùng cổ, ngực, bụng dưới và bốn bàn chân màu kem ngà nhạt.",
+    "body": "Thân mèo nhà mảnh gọn cân đối dáng tự nhiên (không mập tròn kiểu hoạt hình), bốn chân thon gọn và đuôi thon dài vằn nhẹ.",
+    "clothing": "Không trang phục, không vòng cổ hay chuông."
+  },
+  "keep": [
+    "Giữ đúng dáng mèo ta thon gọn tự nhiên với tai dựng, mắt nâu hổ phách và ria mảnh.",
+    "Giữ bộ lông vàng đất cát ấm có vằn mướp nâu dịu, vùng mõm/ngực/bụng/bốn bàn chân kem ngà nhạt và đuôi thon dài.",
+    "Chất liệu chì màu 2D nét mảnh trên nền giấy gần trắng."
+  ],
+  "can_vary": [
+    "Thu mình rình rập, vồ chạy tới, nằm cuộn tròn đau đớn hoặc ngồi gục đầu tiết chế",
+    "Hướng quay thân và tư thế chân/đuôi theo bố cục cảnh"
+  ],
+  "avoid": [
+    "Kiểu mèo hoạt hình đầu to mắt tròn, vòng cổ hoặc quần áo",
+    "Cảnh máu me, vết thương hở, phủ tạng lộ ra hay nhe nanh kinh dị",
+    "Chữ viết, khung viền hoặc vật phụ không yêu cầu"
+  ],
+  "references": [
+    "reference.jpg"
+  ],
+  "provenance": {
+    "kind": "generated",
+    "model": "cx/gpt-image-2.6-flare",
+    "episode": "T73",
+    "draft": "drafts/character-MEO_01-v1-a1",
+    "sha256": "377aead60a02ac68d285784591aecde00ce65f846d7c571e64ae3289d3cf8527",
+    "note": "Thiết kế minh họa quy ước tạo trong tập T73 cho con mèo trong dụ ngôn Không Phòng Hộ; ảnh phong cách gốc chỉ gợi nét chì và nền giấy."
+  },
+  "review_note": "Đã mở JPEG sau nén (1080x1440): một con mèo ta thon gọn lông vàng đất cát ấm vằn mướp nâu dịu, ngực/bụng/bốn bàn chân kem ngà nhạt, mắt nâu hổ phách, bốn chân và đuôi thon gọn đủ chi tiết, nền giấy sạch không chữ. Chưa được người dùng duyệt."
+}

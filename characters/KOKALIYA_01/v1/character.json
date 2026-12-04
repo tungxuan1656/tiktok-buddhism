@@ -1,0 +1,44 @@
+{
+  "id": "KOKALIYA_01",
+  "name": "Tỳ kheo Kokāliya (thiết kế minh họa)",
+  "aliases": [
+    "Kokāliya",
+    "Kokaliya",
+    "Tỳ kheo Kokāliya"
+  ],
+  "version": "v1",
+  "status": "generated",
+  "identity": {
+    "face": "Nam tu sĩ Nam Á khoảng 40–45 tuổi, da nâu ấm hơi nhạt, khuôn mặt xương góc cạnh hẹp, gò má hơi rõ, trán hẹp có nét nhíu nhẹ trầm tư căng thẳng, lông mày đen hơi rậm nhíu nhẹ, mắt nâu sẫm nghiêm nghị khép kín, sống mũi cao hơi hẹp, môi mím chặt vẻ cố chấp; không râu/ria, tai bình thường.",
+    "hair": "Đầu cạo sạch trơn nhẵn, không tóc và không búi đỉnh đầu.",
+    "body": "Vóc dáng hơi gầy thanh, vai hơi khép cứng tự nhiên, chân trần.",
+    "clothing": "Y tăng vải mộc màu nâu xám đất xỉn (cool dull earthy taupe/grey-brown), khoác chéo phủ cả hai vai đơn giản với tay áo lỡ rộng vừa đến cẳng tay, cổ áo trong màu xám nâu sẫm; y dài gần mắt cá chân, không trang sức hay chuỗi hạt."
+  },
+  "keep": [
+    "Giữ gương mặt xương góc cạnh hẹp có nét nhíu mày trầm tư cố chấp, mắt nâu sẫm, đầu cạo sạch không râu.",
+    "Giữ y tăng vải mộc màu nâu xám đất xỉn phủ hai vai, tay áo lỡ, cổ trong xám nâu sẫm và chân trần.",
+    "Chất liệu chì màu 2D nét mảnh trên nền giấy gần trắng."
+  ],
+  "can_vary": [
+    "Đứng, ngồi, quay bước rời đi và tư thế tay tự nhiên theo cảnh",
+    "Hướng nhìn và biểu cảm căng thẳng, bướng bỉnh hoặc đau khổ tiết chế"
+  ],
+  "avoid": [
+    "Tóc xoăn búi đỉnh đầu hoặc dái tai dài như Đức Phật",
+    "Y vàng đất sáng hay nâu quế ấm như Đức Phật, Sāriputta, Moggallāna hoặc TYKHEO_01/02/03",
+    "Râu, ria mép, trang sức, hào quang hoặc hình ảnh máu mủ ghê rợn",
+    "Khẳng định diện mạo lịch sử đã xác minh"
+  ],
+  "references": [
+    "reference.jpg"
+  ],
+  "provenance": {
+    "kind": "generated",
+    "model": "cx/gpt-image-2.6-flare",
+    "episode": "T59",
+    "draft": "drafts/character-KOKALIYA_01-v1-a1",
+    "sha256": "4ef03bf83005631bcc7808ba851d204879cbcd0f89a5941af00ef9755f614cb2",
+    "note": "Thiết kế minh họa quy ước tạo trong tập T59 cho Tỳ kheo Kokāliya; ảnh phong cách gốc chỉ gợi nét chì và nền giấy, không khẳng định diện mạo lịch sử."
+  },
+  "review_note": "Đã mở JPEG sau nén: một vị Tỳ kheo đứng đủ thân chân trần, đầu cạo sạch, tai bình thường, mặt góc cạnh hẹp nét nhíu mày nghiêm nghị không râu, hai tay đan nhẹ trước bụng đủ 5 ngón rõ, y nâu xám đất xỉn phủ hai vai tay áo lỡ, nền giấy sạch không chữ. Chưa được người dùng duyệt."
+}

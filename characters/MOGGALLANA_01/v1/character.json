@@ -1,0 +1,46 @@
+{
+  "id": "MOGGALLANA_01",
+  "name": "Tôn giả Moggallāna — Mục Kiền Liên (thiết kế minh họa)",
+  "aliases": [
+    "Moggallāna",
+    "Moggallana",
+    "Mahā Moggallāna",
+    "Mục Kiền Liên"
+  ],
+  "version": "v1",
+  "status": "generated",
+  "identity": {
+    "face": "Nam tu sĩ Nam Á khoảng 48–52 tuổi, da nâu sẫm ấm dịu, khuôn mặt hơi tròn vuông phúc hậu cân đối, trán rộng, lông mày đen đậm hơi cong thanh, mắt nâu sâu tĩnh lặng từ bi, sống mũi thẳng, môi khép mỉm nhẹ kín đáo trang nghiêm; không râu/ria, tai bình thường.",
+    "hair": "Đầu cạo sạch trơn nhẵn, không tóc và không búi đỉnh đầu.",
+    "body": "Vóc dáng trung bình cân đối vững chãi, vai tự nhiên, chân trần.",
+    "clothing": "Y tăng vải mềm màu nâu quế đất sẫm trầm (deep cinnamon-umber), quấn nếp tự nhiên phủ vai trái, để trần vai phải và cánh tay phải; y dài gần mắt cá chân, không tay áo dài, không áo lót cổ cao, không trang sức hay chuỗi hạt."
+  },
+  "keep": [
+    "Giữ khuôn mặt hơi tròn vuông phúc hậu da nâu sẫm ấm dịu, lông mày đen thanh, mắt sâu điềm tĩnh, đầu cạo sạch không râu.",
+    "Giữ y tăng màu nâu quế đất sẫm trầm phủ vai trái, vai phải trần, không tay áo dài, chân trần.",
+    "Chất liệu chì màu 2D nét mảnh, biểu cảm trang nghiêm hiền hòa tiết chế trên nền giấy gần trắng."
+  ],
+  "can_vary": [
+    "Đứng, ngồi thiền, quỳ hoặc bước đi và tư thế tay tự nhiên",
+    "Hướng nhìn và biểu cảm nhẹ khi thuyết pháp hoặc tĩnh lặng"
+  ],
+  "avoid": [
+    "Tóc xoăn búi đỉnh đầu hoặc dái tai dài như Đức Phật",
+    "Mặt hẹp gò má nhô và y vàng sáng hơn như SARIPUTTA_01",
+    "Y kín hai vai tay áo dài như TYKHEO_01/TYKHEO_02",
+    "Râu, ria mép, trang sức, hào quang hoặc vật phụ ngoài yêu cầu",
+    "Khẳng định diện mạo lịch sử đã xác minh hoặc gán làm người phạm lỗi"
+  ],
+  "references": [
+    "reference.jpg"
+  ],
+  "provenance": {
+    "kind": "generated",
+    "model": "cx/gpt-image-2.6-flare",
+    "episode": "T59",
+    "draft": "drafts/character-MOGGALLANA_01-v1-a1",
+    "sha256": "03b905f2b32549347eff4ea855fc68723f826cbffa59e04219b7a1856762fc85",
+    "note": "Thiết kế minh họa quy ước tạo trong tập T59 cho Tôn giả Moggallāna (Mục Kiền Liên); ảnh phong cách gốc chỉ gợi nét chì và nền giấy, không khẳng định diện mạo lịch sử."
+  },
+  "review_note": "Đã mở JPEG sau nén: một vị Tỳ kheo đứng đủ thân chân trần, đầu cạo sạch, tai bình thường, mặt hơi tròn vuông da nâu sẫm ấm điềm tĩnh không râu, tay phải buông tự nhiên và tay trái giữ nhẹ nếp y 5 ngón rõ, y nâu quế đất sẫm trầm phủ vai trái để trần vai phải, nền giấy sạch không chữ. Chưa được người dùng duyệt."
+}

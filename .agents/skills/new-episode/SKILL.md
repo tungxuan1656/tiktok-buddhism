@@ -41,6 +41,7 @@ Use the template, the current style reference, and the source and character asse
    - `verbatim`: save `episodes/Tn/source.txt` and align segments accurately.
    - `original` / `adaptation`: state grounding or mark agent-proposed illustration in `evidence`.
    - `text`: include only reader-facing copy (no episode codes, workflow statuses, or meta-notes).
+   - Closing slide: end directly on the final `quote` or `commentary` slide; do not add a `closing` slide saying `"Hết"` or repeating `"Trích sách..."` (the source citation belongs on the opening `cover` slide only, unless the user explicitly provides distinct closing copy).
 4. If a new character is needed, after writing all 1–35 slides in `draft` status, place a prompt file inside `episodes/Tn/` and generate a text-free character reference per `docs/image-api.md`:
    ```bash
    node scripts/draw-image.mjs --character episodes/Tn ID/v1 episodes/Tn/character-prompt.txt [REF ...]

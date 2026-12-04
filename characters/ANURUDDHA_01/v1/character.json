@@ -1,0 +1,44 @@
+{
+  "id": "ANURUDDHA_01",
+  "name": "Tôn giả Anuruddha (thiết kế minh họa)",
+  "aliases": [
+    "Anuruddha",
+    "Tôn giả Anuruddha",
+    "A-na-luật"
+  ],
+  "version": "v1",
+  "status": "generated",
+  "identity": {
+    "face": "Nam tu sĩ Nam Á trung niên khoảng 42–46 tuổi, da nâu sáng ấm dịu, khuôn mặt tròn cân đối hiền hòa, trán cao thoáng, lông mày đen thanh dịu, đôi mắt nâu trầm lắng dịu hiền, mũi thẳng, môi mỉm nhẹ kín đáo điềm tĩnh; không râu/ria, tai bình thường.",
+    "hair": "Đầu cạo sạch trơn nhẵn, không tóc và không búi đỉnh đầu.",
+    "body": "Vóc dáng trung bình thanh thoát cân đối, vai tự nhiên, đứng chân trần.",
+    "clothing": "Y tăng vải mềm màu nâu đồng đất trầm dịu (warm muted russet-bronze brown), quấn nếp mềm mại phủ kín vai trái và vắt qua cánh tay trái, để trần vai phải và cánh tay phải; y dài gần mắt cá chân, không tay áo dài, không áo lót cổ cao, không trang sức hay chuỗi hạt."
+  },
+  "keep": [
+    "Giữ khuôn mặt tròn cân đối hiền hòa tuổi trung niên, mắt nâu trầm lắng, tai bình thường, đầu cạo sạch không râu.",
+    "Giữ y tăng màu nâu đồng đất trầm dịu phủ vai trái, vai phải để trần, không tay áo dài, chân trần.",
+    "Chất liệu chì màu 2D nét mảnh, biểu cảm điềm tĩnh trang nghiêm tiết chế trên nền giấy gần trắng."
+  ],
+  "can_vary": [
+    "Đứng, ngồi thiền, ngồi giảng pháp và tư thế tay tự nhiên",
+    "Hướng nhìn và biểu cảm nhẹ khi hỏi đáp hoặc thuyết giảng"
+  ],
+  "avoid": [
+    "Tóc xoăn búi đỉnh đầu hoặc dái tai dài như Đức Phật",
+    "Y tay áo dài phủ hai vai như TYKHEO_01/TYKHEO_02 hoặc y vàng ochre sáng của PHAT_01",
+    "Râu, ria mép, trang sức, hào quang hoặc vật phụ ngoài yêu cầu",
+    "Khẳng định diện mạo lịch sử đã xác minh"
+  ],
+  "references": [
+    "reference.jpg"
+  ],
+  "provenance": {
+    "kind": "generated",
+    "model": "cx/gpt-image-2.6-flare",
+    "episode": "T76",
+    "draft": "drafts/character-ANURUDDHA_01-v1-a1",
+    "sha256": "ac7a6c1daed94a99c737ec558973965691af06b43695af7309d993a964a829da",
+    "note": "Thiết kế minh họa quy ước tạo trong tập T76 cho Tôn giả Anuruddha; ảnh phong cách gốc chỉ gợi nét chì và nền giấy, không khẳng định diện mạo lịch sử."
+  },
+  "review_note": "Đã mở JPEG sau nén (1080x1440): một vị Tỳ kheo trung niên đứng đủ thân chân trần, đầu cạo sạch, tai bình thường, mặt tròn cân đối hiền hòa không râu, tay phải buông tự nhiên và tay trái giữ nhẹ mép y 5 ngón tự nhiên, y nâu đồng đất trầm dịu phủ vai trái để trần vai phải, nền giấy sạch không chữ. Chưa được người dùng duyệt."
+}

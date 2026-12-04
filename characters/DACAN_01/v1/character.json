@@ -1,0 +1,42 @@
+{
+  "id": "DACAN_01",
+  "name": "Con dã can (thiết kế minh họa)",
+  "aliases": [
+    "con dã can",
+    "dã can"
+  ],
+  "version": "v1",
+  "status": "generated",
+  "identity": {
+    "face": "Mõm nhọn mảnh, mũi đen nhỏ, tai tam giác dựng thẳng cảnh giác, mắt màu hổ phách nâu quan sát chăm chú, nét mặt tự nhiên tỉnh táo.",
+    "hair": "Lông ngắn vừa mượt mà màu vàng đất cát ấm, phần lưng pha nâu xám nhẹ, vùng hầu, ngực và bụng màu kem vàng nhạt.",
+    "body": "Thân hình loài chó rừng Ấn Độ mảnh mai thon gọn, chân dài thanh thoát với bốn bàn chân nhỏ gọn, đuôi rậm vừa cụp tự nhiên có chóp đuôi màu nâu đen sẫm.",
+    "clothing": "Không trang phục; chỉ lớp lông tự nhiên màu vàng đất và nâu xám nhạt như ảnh mẫu."
+  },
+  "keep": [
+    "Giữ đúng dáng mảnh mai thanh thoát của dã can, tai tam giác dựng, mõm nhọn và đôi mắt hổ phách nâu.",
+    "Giữ bộ lông vàng đất ấm, mảng lưng nâu xám nhẹ, bụng kem nhạt và đuôi rậm chóp nâu đen.",
+    "Chất liệu chì màu 2D nét mảnh trên nền giấy gần trắng."
+  ],
+  "can_vary": [
+    "Đứng rình, cúi đầu quan sát, ngoái lại hoặc quay bước bỏ đi",
+    "Khoảng cách và hướng thân theo bố cục cảnh"
+  ],
+  "avoid": [
+    "Thân hình to nặng như chó sói hoặc lông đỏ rực kiểu cáo hoạt hình",
+    "Cảnh máu me, nhe nanh gầm gừ kinh dị",
+    "Chữ viết, khung viền hoặc đồ vật nhân tạo không yêu cầu"
+  ],
+  "references": [
+    "reference.jpg"
+  ],
+  "provenance": {
+    "kind": "generated",
+    "model": "cx/gpt-image-2.6-flare",
+    "episode": "T69",
+    "draft": "drafts/character-DACAN_01-v1-a1",
+    "sha256": "d558e1e0fb7e7faa95f74561008661f469bd277f6b8dbd47b7c4855346183866",
+    "note": "Thiết kế minh họa quy ước tạo trong tập T69 cho con dã can trong dụ ngôn Rùa và Dã Can; ảnh phong cách gốc chỉ gợi nét chì và nền giấy."
+  },
+  "review_note": "Đã mở JPEG sau nén (1080x1440): một con dã can mảnh mai màu vàng đất ấm, lưng pha nâu xám nhẹ, ngực bụng kem nhạt, đuôi rậm chóp nâu đen, tai dựng mõm nhọn, bốn chân gọn, nền giấy sạch không chữ. Chưa được người dùng duyệt."
+}

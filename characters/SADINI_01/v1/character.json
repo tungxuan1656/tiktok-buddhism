@@ -1,0 +1,46 @@
+{
+  "id": "SADINI_01",
+  "name": "Sa-di-ni trong tích truyện Quả Báo (thiết kế minh họa)",
+  "aliases": [
+    "Sa-di-ni",
+    "ác Sa-di-ni",
+    "vị Sa-di-ni"
+  ],
+  "version": "v1",
+  "status": "generated",
+  "identity": {
+    "face": "Nữ tu sĩ Nam Á khoảng 28–32 tuổi, da ô-liu sáng ấm dịu, khuôn mặt trái xoan hơi hẹp góc cạnh nhẹ, lông mày đen thẳng hơi nhíu trầm buồn, mắt nâu sẫm nhìn xuống nghiêm nghị, mũi thẳng thanh, môi khép không cười; không trang điểm, không chấm trán, tai bình thường.",
+    "hair": "Đầu cạo sạch trơn nhẵn hoàn toàn, không tóc, không búi đỉnh đầu và không khăn trùm đầu.",
+    "body": "Vóc dáng thanh mảnh cân đối, vai hơi xuôi tự nhiên nghiêm trang, đứng chân trần.",
+    "clothing": "Y tăng giản dị màu nâu xám tro xỉn (dull ash-taupe / dusty grey-brown), phủ kín cả hai vai với tay áo lỡ đến ngang cẳng tay và cổ áo lót màu nâu xám sẫm; thắt gọn ngang eo bằng một dải vải nịt trơn cùng tông nâu xám sẫm; tà y dài gần mắt cá chân, không trang sức hay chuỗi hạt."
+  },
+  "keep": [
+    "Giữ khuôn mặt nữ hơi hẹp da ô-liu sáng ấm dịu tuổi 28–32, lông mày thẳng hơi nhíu, mắt nhìn xuống trầm buồn, đầu cạo sạch không khăn trùm, tai bình thường, không trang điểm.",
+    "Giữ y tăng màu nâu xám tro xỉn phủ hai vai tay lỡ, cổ lót nâu xám sẫm, dải cái nịt vải quấn gọn ngang eo và chân trần.",
+    "Chất liệu chì màu 2D nét mảnh trên nền giấy gần trắng."
+  ],
+  "can_vary": [
+    "Đứng, ngồi co gối, lơ lửng giữa không trung hoặc quay nghiêng theo cảnh",
+    "Cầm bình bát, thêm hiệu ứng lửa chì màu đỏ cam/khói mảnh tiết chế khi cảnh yêu cầu",
+    "Biểu cảm buồn khổ, ăn năn hoặc lạnh lùng thiếu chánh niệm tiết chế theo cảnh"
+  ],
+  "avoid": [
+    "Tóc dài, búi tóc, khăn trùm đầu hoặc trang sức/chấm trán",
+    "Gương mặt tròn phúc hậu mỉm cười hoặc y nâu đất ấm của TYKHEONI_01",
+    "Dái tai dài hoặc búi xoăn đỉnh đầu như Đức Phật",
+    "Hình ảnh máu me, ghê rợn hoặc biến dạng kinh dị",
+    "Khẳng định diện mạo lịch sử đã xác minh"
+  ],
+  "references": [
+    "reference.jpg"
+  ],
+  "provenance": {
+    "kind": "generated",
+    "model": "cx/gpt-image-2.6-flare",
+    "episode": "T61",
+    "draft": "drafts/character-SADINI_01-v1-a1",
+    "sha256": "cb6274ecfb1d2fb2439529e2f3d40017b8554bf484a67b2e349a75edf4acab9a",
+    "note": "Thiết kế minh họa quy ước tạo trong tập T61 cho vị Sa-di-ni trong tích truyện Quả Báo; ảnh phong cách gốc chỉ gợi nét chì và nền giấy, không khẳng định diện mạo lịch sử."
+  },
+  "review_note": "Đã mở JPEG sau nén (1080x1440): một nữ Sa-di-ni đứng đủ thân chân trần, đầu cạo sạch không khăn trùm, mặt hơi hẹp nét trầm buồn không trang điểm, hai tay đan nhẹ trước bụng tự nhiên, y nâu xám tro xỉn phủ hai vai tay lỡ có dải cái nịt quấn ngang eo, nền giấy sạch không chữ. Chưa được người dùng duyệt."
+}

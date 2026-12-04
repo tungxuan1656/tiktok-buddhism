@@ -1,0 +1,46 @@
+{
+  "id": "CHA_01",
+  "name": "Người cha lớn tuổi (thiết kế minh họa)",
+  "aliases": [
+    "cha",
+    "người cha",
+    "thân phụ",
+    "song thân (cha)"
+  ],
+  "version": "v1",
+  "status": "generated",
+  "identity": {
+    "face": "Nam Nam Á cao tuổi khoảng 65–68 tuổi, da nâu ấm hơi sạm nhẹ, khuôn mặt hiền từ hơi thon, có nếp nhăn mảnh tự nhiên ở trán, khóe mắt và hai bên má; lông mày xám bạc, mắt nâu hiền hậu, môi mỉm nhẹ từ ái; cạo sạch râu/ria, tai bình thường.",
+    "hair": "Tóc bạc pha xám trắng, rẽ ngôi lệch chải gọn ra sau và buộc búi nhỏ thấp sát gáy; không cạo đầu, không búi đỉnh đầu.",
+    "body": "Vóc người cao niên hơi gầy cân đối, vai hơi xuôi hiền hòa, đứng chân trần.",
+    "clothing": "Áo cổ tròn có khe xẻ ngắn tay dài màu nâu xám nhạt dịu (warm light stone-taupe); khăn vải mộc màu nâu đất nhạt vắt gọn qua vai trái người mặc buông phía trước; vải quấn thân dưới màu nâu đất trầm vừa dài đến mắt cá chân; không trang sức hay chuỗi hạt."
+  },
+  "keep": [
+    "Giữ gương mặt hiền từ tuổi 65–68 có nếp nhăn mảnh, sạch râu, tai bình thường, tóc bạc xám rẽ lệch búi thấp sau gáy.",
+    "Giữ áo dài tay màu nâu xám nhạt cổ xẻ ngắn, khăn nâu đất nhạt vai trái, vải quấn nâu đất vừa và chân trần.",
+    "Chất liệu chì màu 2D nét mảnh, biểu cảm từ ái điềm tĩnh trên nền giấy gần trắng."
+  ],
+  "can_vary": [
+    "Đứng, ngồi, bước đi hoặc tư thế tay tự nhiên theo cảnh",
+    "Hướng nhìn và biểu cảm nhẹ phù hợp cảnh"
+  ],
+  "avoid": [
+    "Tóc xoăn búi đỉnh đầu hoặc dái tai dài như Đức Phật",
+    "Đầu cạo như Tỳ kheo hoặc râu ria như Gia chủ Ugga",
+    "Mặt tròn trẻ/trung niên như ANATHAPINDIKA_01 hoặc CUSI_01",
+    "Trang sức, hào quang, mũ hoặc phụ kiện ngoài yêu cầu",
+    "Khẳng định diện mạo lịch sử đã xác minh"
+  ],
+  "references": [
+    "reference.jpg"
+  ],
+  "provenance": {
+    "kind": "generated",
+    "model": "cx/gpt-image-2.6-flare",
+    "episode": "T64",
+    "draft": "drafts/character-CHA_01-v1-a1",
+    "sha256": "03978d060a6324e5a0cac8a425de9d816174da7674c773e41eaee8cca136f8a2",
+    "note": "Thiết kế minh họa quy ước tạo trong tập T64 cho vai người cha lớn tuổi; ảnh phong cách gốc chỉ gợi nét chì và nền giấy, không khẳng định diện mạo lịch sử."
+  },
+  "review_note": "Đã mở JPEG sau nén (1080x1440): một người cha cao niên đứng đủ thân chân trần, tóc bạc xám búi thấp sau gáy, sạch râu, mặt có nếp nhăn mảnh hiền từ, hai tay đan nhẹ trước bụng tự nhiên, áo dài tay nâu xám nhạt, khăn nâu đất vai trái, vải quấn nâu đất vừa, nền giấy sạch không chữ. Chưa được người dùng duyệt."
+}

@@ -1,0 +1,44 @@
+{
+  "id": "RUA_01",
+  "name": "Con rùa bờ sông (thiết kế minh họa)",
+  "aliases": [
+    "con rùa",
+    "rùa",
+    "chiếc mai rùa"
+  ],
+  "version": "v1",
+  "status": "generated",
+  "identity": {
+    "face": "Đầu rùa nước ngọt hiền hòa, da xám nâu ô-liu nhạt có vân vảy nhỏ mịn, mắt tròn màu nâu sẫm hiền tĩnh, mỏ tròn không dữ tợn.",
+    "hair": "Không có tóc hay lông; đầu và cổ trơn với vân vảy mảnh.",
+    "body": "Thân rùa nước ngọt cỡ vừa, bốn chân chắc khỏe có vân vảy và móng ngắn gọn, đuôi ngắn nhọn; có thể thò đầu, đuôi và tứ chi hoặc rụt kín hoàn toàn vào trong mai.",
+    "clothing": "Không trang phục; mai rùa hình vòm thuôn chắc chắn màu nâu vàng đất ấm với các mảng vảy đa giác viền nét chì nâu mảnh và viền yếm dưới màu kem vàng nhạt."
+  },
+  "keep": [
+    "Giữ đúng dáng mai vòm thuôn màu nâu vàng đất với đường chia mảng vảy đa giác viền chì nâu mảnh và viền yếm kem nhạt.",
+    "Giữ màu da xám nâu ô-liu nhạt vân vảy mảnh, đôi mắt nâu sẫm hiền hòa và tỷ lệ chân ngắn chắc khỏe.",
+    "Chất liệu chì màu 2D nét mảnh trên nền giấy gần trắng."
+  ],
+  "can_vary": [
+    "Thò đầu, đuôi và bốn chân bước đi chậm rãi bên bờ sông",
+    "Rụt kín đầu, đuôi và bốn chân vào trong mai nằm bất động",
+    "Hướng quay thân theo bố cục cảnh"
+  ],
+  "avoid": [
+    "Vây bơi kiểu rùa biển hoặc mai gai góc hung dữ như rùa cá sấu",
+    "Màu xanh lá neon hoặc nét hoạt hình phóng đại",
+    "Chữ viết, khung viền hoặc đồ vật nhân tạo không yêu cầu"
+  ],
+  "references": [
+    "reference.jpg"
+  ],
+  "provenance": {
+    "kind": "generated",
+    "model": "cx/gpt-image-2.6-flare",
+    "episode": "T69",
+    "draft": "drafts/character-RUA_01-v1-a1",
+    "sha256": "26eb4c998fecdd493fc0efee749fc4012daff7571b7ab60ace35deb7fab16644",
+    "note": "Thiết kế minh họa quy ước tạo trong tập T69 cho con rùa trong dụ ngôn Rùa và Dã Can; ảnh phong cách gốc chỉ gợi nét chì và nền giấy."
+  },
+  "review_note": "Đã mở JPEG sau nén (1080x1440): một con rùa nước ngọt màu nâu vàng đất ấm, mai vòm chia mảng vảy rõ, da xám nâu ô-liu có vảy mịn, bốn chân chắc và đuôi ngắn gọn, nền giấy sạch không chữ. Chưa được người dùng duyệt."
+}

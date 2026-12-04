@@ -23,7 +23,9 @@
 
 - `text` phải qua cổng biên tập trong [biên tập](editorial.md): nội dung sẵn sàng đăng cho
   độc giả, không mã tập/phần quản lý, trạng thái hoặc lời nói với chủ bot.
-  Nguồn trên ảnh ghi đúng tên sách/kinh, không "bản bạn cung cấp".
+  Nguồn trên ảnh ghi đúng tên sách/kinh ở trang bìa đầu tập, không lặp lại
+  “Trích sách...” ở trang cuối, không thêm trang kết “Hết” và không ghi
+  "bản bạn cung cấp".
 - Đưa đúng nội dung `text` vào prompt. Chỉ đoạn đó được in, không thêm chữ phụ.
 - Cả bìa lẫn trang nội dung dùng chữ **không chân**, nét tròn mềm, đều nét,
   hơi giống chữ viết tay nhưng rõ dấu tiếng Việt. Chữ nâu sẫm gần `#4B2F1E`,

@@ -1,0 +1,45 @@
+{
+  "id": "PHAM_GIOI_01",
+  "name": "Người phạm giới tự xưng Sa-môn (thiết kế minh họa)",
+  "aliases": [
+    "người ác giới",
+    "người không thanh tịnh",
+    "người tự xưng Sa-môn",
+    "kẻ phi phạm hạnh"
+  ],
+  "version": "v1",
+  "status": "generated",
+  "identity": {
+    "face": "Nam Nam Á khoảng 38–42 tuổi, da nâu sẫm hơi tái nhạt, khuôn mặt hơi bạnh vuông nặng nề, lông mày đen hơi rậm nhíu nhẹ, ánh mắt nhìn chếch xuống tránh né thiếu an hòa, sống mũi hơi thô, môi mím lạnh nhạt khép kín; không râu/ria, tai bình thường.",
+    "hair": "Đầu cạo sạch trơn nhẵn, không tóc và không búi đỉnh đầu.",
+    "body": "Vóc dáng hơi đẫy nặng nề, vai hơi khom nhẹ thiếu ngay ngắn thanh thoát, chân trần.",
+    "clothing": "Tấm y vải thô màu xám tro pha nâu lạnh xỉn (cool muted ash-grey brown), chất vải hơi nhăn quấn rộng qua cả hai vai với tay áo rộng lỡ đến cẳng tay, cổ áo trong màu xám sẫm; y dài gần cổ chân; không trang sức hay chuỗi hạt."
+  },
+  "keep": [
+    "Giữ gương mặt hơi bạnh vuông nặng nề tuổi 38–42, lông mày rậm nhíu nhẹ, ánh mắt nhìn chếch xuống tránh né, đầu cạo sạch, tai bình thường, không râu.",
+    "Giữ tấm y vải thô màu xám tro pha nâu lạnh xỉn quấn rộng hai vai tay lỡ, cổ áo trong xám sẫm và chân trần.",
+    "Chất liệu chì màu 2D nét mảnh trên nền giấy gần trắng."
+  ],
+  "can_vary": [
+    "Đứng, ngồi khom vai, quay lưng hoặc bước rời đi và tư thế tay tự nhiên",
+    "Hướng nhìn né tránh và biểu cảm căng thẳng, lúng túng hoặc khép kín tiết chế"
+  ],
+  "avoid": [
+    "Tóc xoăn búi đỉnh đầu hoặc dái tai dài như Đức Phật",
+    "Y vàng đất sáng hay nâu quế/nâu đất ấm của Đức Phật, Ananda, Moggallāna hoặc TYKHEO_01/02/03",
+    "Râu, ria mép, trang sức, hào quang hoặc hình ảnh ghê rợn biếm họa",
+    "Khẳng định diện mạo lịch sử đã xác minh"
+  ],
+  "references": [
+    "reference.jpg"
+  ],
+  "provenance": {
+    "kind": "generated",
+    "model": "cx/gpt-image-2.6-flare",
+    "episode": "T70",
+    "draft": "drafts/character-PHAM_GIOI_01-v1-a1",
+    "sha256": "098f761cb519cfb39b5dad9929e9d5849d6354a338ea01e3b7885d1731192f90",
+    "note": "Thiết kế minh họa quy ước tạo trong tập T70 cho người ác giới tự xưng Sa-môn; ảnh phong cách gốc chỉ gợi nét chì và nền giấy, không khẳng định diện mạo lịch sử."
+  },
+  "review_note": "Đã mở JPEG sau nén (1080x1440): một người đứng đủ thân chân trần, đầu cạo sạch, tai bình thường, mặt bạnh vuông nhíu mày mắt nhìn chếch xuống không râu, hai tay đặt trước bụng tự nhiên đủ ngón, y vải thô màu xám tro pha nâu lạnh xỉn phủ hai vai tay lỡ cổ trong xám sẫm, nền giấy sạch không chữ. Chưa được người dùng duyệt."
+}

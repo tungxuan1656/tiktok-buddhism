@@ -1,0 +1,45 @@
+{
+  "id": "TYKHEO_04",
+  "name": "Vị Tỳ kheo sơ tâm (thiết kế minh họa)",
+  "aliases": [
+    "Tỳ kheo sơ tâm",
+    "người sơ tâm học đạo",
+    "vị Tỳ kheo chưa phòng hộ"
+  ],
+  "version": "v1",
+  "status": "generated",
+  "identity": {
+    "face": "Nam tu sĩ Nam Á trẻ khoảng 25–28 tuổi, da nâu sáng ấm, khuôn mặt trái xoan hơi thon trẻ trung, lông mày đen gọn, mắt nâu mở tự nhiên, mũi thẳng vừa, môi mỉm nhẹ kín đáo; không râu/ria, không nếp nhăn tuổi già, tai bình thường.",
+    "hair": "Đầu cạo sạch trơn nhẵn, không tóc và không búi đỉnh đầu.",
+    "body": "Vóc dáng thanh gọn cân đối, người trưởng thành trẻ, đứng chân trần.",
+    "clothing": "Y tăng vải mộc màu nâu cát nhạt pha be đất dịu (muted light sandy-tan, sáng dịu hơn nâu đất của TYKHEO_01 và TYKHEO_02), phủ kín cả hai vai với tay áo dài đến cổ tay và cổ áo lót màu kem nhạt; nếp vải mềm rủ dài gần mắt cá chân, không trang sức hay chuỗi hạt."
+  },
+  "keep": [
+    "Giữ gương mặt trái xoan trẻ khoảng 25–28 tuổi không râu/nếp nhăn, tai bình thường và đầu cạo sạch.",
+    "Giữ y tăng màu nâu cát nhạt pha be đất dịu phủ hai vai, tay áo dài, cổ áo lót kem nhạt và chân trần.",
+    "Chất liệu chì màu 2D nét mảnh trên nền giấy gần trắng."
+  ],
+  "can_vary": [
+    "Đứng, ngồi, bước đi, ngoái đầu hoặc tư thế tay tự nhiên",
+    "Hướng nhìn và biểu cảm bất an, thiếu tập trung hoặc điềm tĩnh tiết chế tùy cảnh"
+  ],
+  "avoid": [
+    "Tóc xoăn búi đỉnh đầu hoặc dái tai dài như Đức Phật",
+    "Nếp nhăn tuổi trung niên/cao niên như TYKHEO_01 hoặc TYKHEO_03",
+    "Y xám tro lạnh của PHAM_GIOI_01 hoặc y hở vai như PHAT_01/ANANDA_01",
+    "Râu, ria mép, trang sức, hào quang hoặc chi tiết biếm họa",
+    "Khẳng định diện mạo lịch sử đã xác minh"
+  ],
+  "references": [
+    "reference.jpg"
+  ],
+  "provenance": {
+    "kind": "generated",
+    "model": "cx/gpt-image-2.6-flare",
+    "episode": "T73",
+    "draft": "drafts/character-TYKHEO_04-v1-a1",
+    "sha256": "80d530824ea75b8b14d46d0e8dcb5aff1b3ac6d250e7519b835e8bbae8412003",
+    "note": "Thiết kế minh họa quy ước tạo trong tập T73 cho vị Tỳ kheo sơ tâm; ảnh phong cách gốc chỉ gợi nét chì và nền giấy, không khẳng định diện mạo lịch sử."
+  },
+  "review_note": "Đã mở JPEG sau nén (1080x1440): một vị Tỳ kheo trẻ đứng đủ thân chân trần, đầu cạo sạch, tai bình thường, mặt trái xoan trẻ không râu/nếp nhăn, hai tay đan nhẹ trước thân 5 ngón tự nhiên, y nâu cát nhạt phủ hai vai tay dài cổ áo lót kem nhạt, nền giấy sạch không chữ. Chưa được người dùng duyệt."
+}

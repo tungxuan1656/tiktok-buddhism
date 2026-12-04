@@ -1,0 +1,45 @@
+{
+  "id": "ME_02",
+  "name": "Người mẹ trẻ (thiết kế minh họa)",
+  "aliases": [
+    "mẹ trẻ",
+    "người mẹ trẻ",
+    "người mẹ thời trẻ"
+  ],
+  "version": "v1",
+  "status": "generated",
+  "identity": {
+    "face": "Nữ Nam Á trẻ khoảng 26–30 tuổi, da nâu sáng ấm dịu, khuôn mặt trái xoan hơi tròn phúc hậu thanh tú không nếp nhăn tuổi già; lông mày đen cong tự nhiên, mắt nâu hiền hậu ấm áp, môi mỉm nhẹ từ ái; không trang điểm, không chấm trán, tai bình thường không khuyên.",
+    "hair": "Tóc đen tự nhiên, rẽ ngôi giữa chải gọn và búi thấp tròn sau gáy; không khăn trùm đầu, không búi đỉnh đầu, không cài trâm.",
+    "body": "Vóc dáng phụ nữ trẻ trung bình cân đối thanh nhã, vai xuôi hiền hòa, đứng chân trần.",
+    "clothing": "Áo lót kín đáo cổ tròn tay dài đến cổ tay màu kem ngà; phủ ngoài là vải quấn truyền thống màu nâu cát vàng dịu nhạt (soft warm sand-ochre) viền nâu mảnh, vắt chéo qua vai trái và phủ kín thân dưới dài đến mắt cá chân đồng bộ với ME_01; không trang sức hay hào quang."
+  },
+  "keep": [
+    "Giữ gương mặt trẻ phúc hậu tuổi 26–30 không nếp nhăn tuổi già, không chấm trán, tóc đen rẽ ngôi giữa búi thấp sau gáy.",
+    "Giữ áo lót kem ngà tay dài, vải quấn nâu cát vàng dịu nhạt viền nâu mảnh vắt qua vai trái và chân trần.",
+    "Chất liệu chì màu 2D nét mảnh, biểu cảm hiền hậu từ ái trên nền giấy gần trắng."
+  ],
+  "can_vary": [
+    "Đứng, ngồi, quỳ, bồng bế em bé sơ sinh hoặc dắt trẻ nhỏ tự nhiên theo cảnh",
+    "Hướng nhìn và biểu cảm nhẹ phù hợp cảnh"
+  ],
+  "avoid": [
+    "Nếp nhăn tuổi già hoặc tóc bạc như ME_01",
+    "Trang sức, chấm trán, khăn trùm đầu hoặc khuyên tai",
+    "Vải quấn màu hồng đất như KALIGODHA_01 hoặc đầu cạo như TYKHEONI_01",
+    "Hào quang, bệ hoặc vật phụ ngoài yêu cầu",
+    "Khẳng định diện mạo lịch sử đã xác minh"
+  ],
+  "references": [
+    "reference.jpg"
+  ],
+  "provenance": {
+    "kind": "generated",
+    "model": "cx/gpt-image-2.6-flare",
+    "episode": "T65",
+    "draft": "drafts/character-ME_02-v1-a1",
+    "sha256": "011b733655be0c9294073929fe4951da8ad85757247738d75aa09c70307ab8dc",
+    "note": "Thiết kế minh họa quy ước tạo trong tập T65 cho vai người mẹ trẻ; ảnh phong cách gốc gợi nét chì/nền giấy và ME_01 gợi đồng bộ y phục, không khẳng định diện mạo lịch sử."
+  },
+  "review_note": "Đã mở JPEG sau nén (1080x1440): một người mẹ trẻ đứng đủ thân chân trần, tóc đen rẽ ngôi giữa búi thấp sau gáy, không chấm trán/trang sức, mặt phúc hậu tuổi 26–30 không nếp nhăn già, hai tay đan nhẹ trước bụng tự nhiên, áo lót kem ngà tay dài, vải quấn nâu cát vàng dịu viền nâu mảnh qua vai trái, nền giấy sạch không chữ. Chưa được người dùng duyệt."
+}

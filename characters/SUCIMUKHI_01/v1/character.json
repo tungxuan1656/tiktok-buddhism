@@ -1,0 +1,46 @@
+{
+  "id": "SUCIMUKHI_01",
+  "name": "Nữ du sĩ ngoại đạo Sūcimukhī (thiết kế minh họa)",
+  "aliases": [
+    "Sūcimukhī",
+    "Sucimukhi",
+    "nữ du sĩ Sūcimukhī",
+    "nữ du sĩ ngoại đạo Sūcimukhī"
+  ],
+  "version": "v1",
+  "status": "generated",
+  "identity": {
+    "face": "Nữ Nam Á trưởng thành khoảng 30–35 tuổi, da nâu sáng ấm dịu, khuôn mặt trái xoan hơi thon có nét thông minh điềm tĩnh, lông mày đen thanh nét vừa, mắt nâu sáng chăm chú, mũi thẳng, môi khép kín đáo không cười; không trang điểm, không chấm trán, tai bình thường không khuyên.",
+    "hair": "Tóc đen rẽ ngôi giữa chải gọn ra sau và buộc thành búi nhỏ tròn thấp sau gáy; không cạo trọc, không búi đỉnh đầu, không khăn trùm đầu.",
+    "body": "Vóc dáng thanh gọn cân đối, người trưởng thành, đứng chân trần.",
+    "clothing": "Áo vải thô cổ tròn tay lỡ chạm giữa cẳng tay màu xám đá nhạt phủ kín hai vai dài ngang hông; khăn vải thô màu be xám vàng dịu (muted warm beige-grey) vắt từ vai trái chéo qua ngực và rủ dọc phía trước; phía dưới quấn váy vải thô màu xám tro ấm nhạt dài gần mắt cá chân. Không trang sức, không chuỗi hạt, không gậy."
+  },
+  "keep": [
+    "Giữ khuôn mặt nữ hơi thon tuổi 30–35 điềm tĩnh không trang điểm không chấm trán, tóc đen rẽ ngôi giữa búi nhỏ thấp sau gáy.",
+    "Giữ áo vải thô tay lỡ xám đá nhạt, khăn vải be xám vàng dịu vắt vai trái rủ trước ngực, váy quấn xám tro nhạt và chân trần.",
+    "Chất liệu chì màu 2D nét mảnh trên nền giấy gần trắng."
+  ],
+  "can_vary": [
+    "Đứng, bước tới, xoay người, giơ tay hỏi nhẹ hoặc chắp tay tự nhiên",
+    "Hướng nhìn và biểu cảm tò mò, lắng nghe hoặc hỏi han tiết chế theo cảnh"
+  ],
+  "avoid": [
+    "Đầu cạo trọc như TYKHEONI_01 hoặc SADINI_01",
+    "Y vàng đất hoặc nâu đất của Tôn giả Sāriputta hay Tỳ kheo",
+    "Vải hồng đất/nâu cát của KALIGODHA_01 hoặc ME_01",
+    "Trang sức, chấm trán, khăn trùm đầu, hào quang hoặc chi tiết biếm họa",
+    "Khẳng định diện mạo lịch sử đã xác minh"
+  ],
+  "references": [
+    "reference.jpg"
+  ],
+  "provenance": {
+    "kind": "generated",
+    "model": "cx/gpt-image-2.6-flare",
+    "episode": "T71",
+    "draft": "drafts/character-SUCIMUKHI_01-v1-a1",
+    "sha256": "5b833318bdc40390e80cf657b0fe30fb5be6d40d3795d09dd9518b0271efb19b",
+    "note": "Thiết kế minh họa quy ước tạo trong tập T71 cho nữ du sĩ ngoại đạo Sūcimukhī; ảnh phong cách gốc chỉ gợi nét chì và nền giấy, không khẳng định diện mạo lịch sử."
+  },
+  "review_note": "Đã mở JPEG sau nén (1080x1440): một nữ du sĩ đứng đủ thân chân trần, tóc đen rẽ ngôi giữa búi thấp sau gáy không cạo đầu/khăn trùm, mặt hơi thon không chấm trán/trang sức, hai tay đan nhẹ trước bụng tự nhiên, áo tay lỡ xám đá nhạt, khăn be xám vàng dịu vai trái rủ trước ngực, váy quấn xám tro nhạt dài gần cổ chân, nền giấy sạch không chữ. Chưa được người dùng duyệt."
+}

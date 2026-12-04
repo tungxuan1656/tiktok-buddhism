@@ -1,0 +1,45 @@
+{
+  "id": "ME_01",
+  "name": "Người mẹ lớn tuổi (thiết kế minh họa)",
+  "aliases": [
+    "mẹ",
+    "người mẹ",
+    "thân mẫu",
+    "song thân (mẹ)"
+  ],
+  "version": "v1",
+  "status": "generated",
+  "identity": {
+    "face": "Nữ Nam Á cao tuổi khoảng 62–65 tuổi, da nâu ấm dịu, khuôn mặt phúc hậu tròn nhẹ có nếp nhăn mảnh hiền từ quanh khóe mắt và khóe miệng; lông mày mảnh pha sợi bạc, mắt nâu hiền hậu ấm áp, môi mỉm nhẹ từ ái; không trang điểm, không chấm trán, tai bình thường không khuyên.",
+    "hair": "Tóc hoa râm nhiều sợi bạc trắng, rẽ ngôi giữa chải gọn và búi thấp sát sau gáy; không khăn trùm đầu, không búi đỉnh đầu.",
+    "body": "Vóc người phụ nữ lớn tuổi trung bình hơi tròn phúc hậu, vai xuôi hiền hòa, đứng chân trần.",
+    "clothing": "Áo lót kín đáo cổ tròn tay dài đến cổ tay màu kem ngà; phủ ngoài là vải quấn truyền thống màu nâu cát vàng dịu nhạt (soft warm sand-ochre) viền nâu mảnh, vắt chéo qua vai trái và phủ kín thân dưới dài đến mắt cá chân; không trang sức hay hào quang."
+  },
+  "keep": [
+    "Giữ gương mặt phúc hậu tuổi 62–65 có nếp nhăn mảnh hiền từ, không chấm trán, tóc hoa râm rẽ ngôi giữa búi thấp sau gáy.",
+    "Giữ áo lót kem ngà tay dài, vải quấn nâu cát vàng dịu nhạt viền nâu mảnh vắt qua vai trái và chân trần.",
+    "Chất liệu chì màu 2D nét mảnh, biểu cảm hiền hậu từ ái trên nền giấy gần trắng."
+  ],
+  "can_vary": [
+    "Đứng, ngồi, bước đi hoặc tư thế tay tự nhiên theo cảnh",
+    "Hướng nhìn và biểu cảm nhẹ phù hợp cảnh"
+  ],
+  "avoid": [
+    "Trang sức, chấm trán, khăn trùm đầu hoặc khuyên tai",
+    "Vải quấn màu hồng đất như KALIGODHA_01 hoặc đầu cạo như TYKHEONI_01",
+    "Hào quang, bệ hoặc vật phụ ngoài yêu cầu",
+    "Khẳng định diện mạo lịch sử đã xác minh"
+  ],
+  "references": [
+    "reference.jpg"
+  ],
+  "provenance": {
+    "kind": "generated",
+    "model": "cx/gpt-image-2.6-flare",
+    "episode": "T64",
+    "draft": "drafts/character-ME_01-v1-a1",
+    "sha256": "c38164574cdbd29d3af0ca190ac06991bb68aae32d8a1ad42cf455b2d560aae9",
+    "note": "Thiết kế minh họa quy ước tạo trong tập T64 cho vai người mẹ lớn tuổi; ảnh phong cách gốc chỉ gợi nét chì và nền giấy, không khẳng định diện mạo lịch sử."
+  },
+  "review_note": "Đã mở JPEG sau nén (1080x1440): một người mẹ cao niên đứng đủ thân chân trần, tóc hoa râm búi thấp sau gáy, không chấm trán/trang sức, mặt phúc hậu có nếp nhăn mảnh hiền từ, hai tay đan nhẹ trước bụng tự nhiên, áo lót kem ngà tay dài, vải quấn nâu cát vàng dịu viền nâu mảnh qua vai trái, nền giấy sạch không chữ. Chưa được người dùng duyệt."
+}
