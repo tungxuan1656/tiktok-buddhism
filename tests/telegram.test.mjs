@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createEpisode, changeEpisode, episodeHandoff } from '../scripts/episode-tools.mjs';
-import { draw, recoverAttempt } from '../scripts/draw-image.mjs';
+import { draw, importExternal, prepareExternal, recoverAttempt } from '../scripts/draw-image.mjs';
 import { exportSlide } from '../scripts/export-slide.mjs';
 import { bundleTag, episodeBundle, readEpisode, writeEpisode } from '../scripts/lib/episode.mjs';
 import { LOOKAHEAD_LOCK, withEpisodeLock } from '../scripts/lib/lock.mjs';
@@ -783,6 +783,19 @@ test('a live lookahead does not alert the owner, but its API failure stops the e
   await assert.rejects(draw({ episodeDir: dir, slide: 2, request: () => assert.fail('unexpected POST') }), /Episode blocked/);
   await bot.scan();
   assert.deepEqual(messages, ['T1: "Vẽ gối đầu" đang dừng ở ảnh 2 — IMG_HTTP_429.']);
+});
+
+test('a pending AGY attempt does not alert the owner, while a normalization failure does', async t => {
+  const { root, dir } = await setup(t, 'Vẽ AGY', ['Một trang.']);
+  const { bot, delivery, messages } = mock(root);
+  t.after(delivery.close);
+  const prep = await prepareExternal({ episodeDir: dir, slide: 1 });
+  await bot.scan();
+  assert.deepEqual(messages, []);
+  const statusFile = join(dir, prep.attempt, 'status.json');
+  await writeFile(statusFile, JSON.stringify({ state: 'normalize_failed', response_sha256: 'a'.repeat(64) }));
+  await bot.scan();
+  assert.deepEqual(messages, ['T1: "Vẽ AGY" đang dừng ở ảnh 1 — IMG_NORMALIZE.']);
 });
 
 test('inspect_attempt alerts once and an old publish button does not stall polling', async t => {

@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { checkPath, checkedSlide, episodePages, imagePath, loadValidated } from './lib/episode.mjs';
 import { withEpisodeLock } from './lib/lock.mjs';
 import { confineRelativeFile, confineTargetPath, stripDotSlash, writeAtomic } from './lib/paths.mjs';
-import { attemptState, lookaheadCanReview, readRejection, statIfPresent } from './lib/resume.mjs';
+import { attemptState, canReviewWhileBlocked, readRejection, statIfPresent } from './lib/resume.mjs';
 import { readImageInfo } from './lib/schema.mjs';
 
 export async function exportSlide(dir, file, note) {
@@ -17,7 +17,7 @@ export async function exportSlide(dir, file, note) {
     const slide = attempt?.plan.slide;
     if (!attempt || attempt.plan.character || attempt.state !== 'succeeded' || !Number.isInteger(slide) ||
         slide < 1 || slide > episode.slides.length || (blocked &&
-          (slide >= blocked.plan.slide || !lookaheadCanReview(blocked) || !running))) {
+          (slide >= blocked.plan.slide || !canReviewWhileBlocked(blocked, running)))) {
       throw new Error('Expected a successful slide draft in an unblocked episode');
     }
     const fp = validation.slideFingerprints[slide - 1];

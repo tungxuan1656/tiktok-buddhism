@@ -18,7 +18,7 @@ If not already read in the current session, read before editing:
 - `docs/workflow.md`
 - `docs/editorial.md`
 - `docs/visual-style.md`
-- `docs/image-api.md`
+- `docs/image-api.md` (or `.agents/skills/use-agy-image-generator/SKILL.md` if the user explicitly invoked `/skill:use-agy-image-generator`)
 
 ## 2. Check Current Episode State
 
@@ -61,6 +61,6 @@ If handoff returns `busy`, retry it after a short wait. If it lists an active `i
 
 ## 4. Redraw Missing Pages and Finalize
 
-1. Run `node scripts/episode-tools.mjs handoff episodes/Tn` and process each pending page per `docs/workflow.md` until `handoff` returns `finalize`.
+1. Run `node scripts/episode-tools.mjs handoff episodes/Tn` and process each pending page per `docs/workflow.md` (or `.agents/skills/use-agy-image-generator/SKILL.md` when `/skill:use-agy-image-generator` is explicitly invoked) until `handoff` returns `finalize`.
 2. Run `node scripts/episode-tools.mjs finalize episodes/Tn` and report the updated deliverable to the user.
 3. Never run `publish` unless the user explicitly confirms the episode has been published.

@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { createEpisode, changeEpisode, episodeHandoff, rejectImage } from '../scripts/episode-tools.mjs';
-import { draw, recoverAttempt } from '../scripts/draw-image.mjs';
+import { createEpisode, changeEpisode, episodeHandoff, episodePrompt, rejectImage } from '../scripts/episode-tools.mjs';
+import { draw, importExternal, prepareExternal, recoverAttempt } from '../scripts/draw-image.mjs';
 import { exportSlide } from '../scripts/export-slide.mjs';
 import { checkPath, EPISODE_JSON, episodeBundle, loadValidated, readEpisode, writeEpisode } from '../scripts/lib/episode.mjs';
 import { sha256Bytes } from '../scripts/lib/fingerprint.mjs';
@@ -632,4 +632,269 @@ test('missing character is generated once and its pinned image is sent with the 
     return new Response(art);
   } });
   assert.equal(calls, 2);
+});
+
+test('AGY prepare enforces eligibility, blocking attempts, and lock state while prompt stays read-only', async t => {
+  const dir = await locked(t);
+  // Read-only prompt works for any slide of a locked script, including slide 2 before slide 1 is drawn.
+  assert.match((await episodePrompt(dir, 2)).prompt, /Trang hai\./);
+  // AGY --prepare-* enforces strict drawing order.
+  await assert.rejects(prepareExternal({ episodeDir: dir, slide: 2 }), /first unfinished/);
+
+  // Simulate an API 503 failure blocking the episode: prepare is blocked, while read-only prompt still inspects.
+  await assert.rejects(draw({ episodeDir: dir, slide: 1, request: () => new Response('down', { status: 503 }) }), /Do not retry/);
+  const promptBlocked = spawnSync(process.execPath, ['scripts/episode-tools.mjs', 'prompt', dir, '2'], { encoding: 'utf8' });
+  assert.equal(promptBlocked.status, 0, promptBlocked.stderr);
+  assert.match(JSON.parse(promptBlocked.stdout).prompt, /Trang hai\./);
+  await assert.rejects(prepareExternal({ episodeDir: dir, slide: 1 }), /Episode blocked/);
+
+  // Reconcile the 503, then prepare slide 1 via AGY: must register external_pending and block concurrent edits/draws.
+  await recoverAttempt(dir, 'drafts/001-a1', { note: 'Verified 503 had no image' });
+  const prep = await prepareExternal({ episodeDir: dir, slide: 1 });
+  assert.equal(prep.attempt, 'drafts/001-a2');
+  assert.equal(JSON.parse(await readFile(join(dir, prep.attempt, 'status.json'), 'utf8')).state, 'external_pending');
+  assert.equal((await episodeHandoff(dir)).next, 'wait_for_image');
+  assert.equal((await episodeHandoff(dir)).in_progress.external, true);
+  await assert.rejects(prepareExternal({ episodeDir: dir, slide: 1 }), /Episode blocked/);
+  await assert.rejects(changeEpisode(dir, 'reopen'), /Episode blocked/);
+
+  // Reconciling a cancelled external_pending attempt unblocks without consuming a visual draft slot,
+  // and preparing again with identical inputs produces a distinct import_token while preserving request_sha256.
+  await recoverAttempt(dir, prep.attempt, { note: 'AGY run cancelled' });
+  assert.equal((await episodeHandoff(dir)).next, 'draw');
+  const prepAgain = await prepareExternal({ episodeDir: dir, slide: 1 });
+  assert.equal(prepAgain.attempt, 'drafts/001-a3');
+  assert.equal(prepAgain.request_sha256, prep.request_sha256);
+  assert.notEqual(prepAgain.import_token, prep.import_token);
+  const ext = await temp(t);
+  const raw = join(ext, 'raw.png');
+  await writeFile(raw, png('green'));
+  await assert.rejects(importExternal({ episodeDir: dir, attempt: prepAgain.attempt, importFile: raw, importToken: prep.import_token }), /does not match/);
+  const imported = await importExternal({ episodeDir: dir, attempt: prepAgain.attempt, importFile: raw, importToken: prepAgain.import_token });
+  assert.equal(imported, join(dir, prepAgain.attempt, 'image.jpg'));
+});
+
+test('AGY image-generator prepare + import flow produces identical normalized drafts, lookahead, checks, and bundle', async t => {
+  const dir = await locked(t);
+  const ext = await temp(t);
+  const raw1 = join(ext, 'slide1.png');
+  const raw1Repair = join(ext, 'slide1-repair.png');
+  const raw2 = join(ext, 'slide2.png');
+  const corrupt = join(ext, 'corrupt.png');
+  const link = join(ext, 'link.png');
+  await writeFile(raw1, png('green'));
+  await writeFile(raw1Repair, png('orange'));
+  await writeFile(raw2, png('blue'));
+  await writeFile(corrupt, Buffer.from('not an image'));
+  await symlink(raw1, link);
+
+  // Prepare slide 1 via CLI (--prepare-slide).
+  const cliPrep1 = spawnSync(process.execPath, ['scripts/draw-image.mjs', '--prepare-slide', dir, '1'], { encoding: 'utf8' });
+  assert.equal(cliPrep1.status, 0, cliPrep1.stderr);
+  const prep1 = JSON.parse(cliPrep1.stdout);
+  assert.equal(prep1.attempt, 'drafts/001-a1');
+
+  // Invalid / symlink / wrong-token imports fail cleanly without losing external_pending.
+  await assert.rejects(importExternal({ episodeDir: dir, attempt: prep1.attempt, importFile: corrupt, importToken: prep1.import_token }), /PNG or JPEG/);
+  await assert.rejects(importExternal({ episodeDir: dir, attempt: prep1.attempt, importFile: link, importToken: prep1.import_token }), /Symlink/);
+  await assert.rejects(importExternal({ episodeDir: dir, attempt: prep1.attempt, importFile: raw1, importToken: '0'.repeat(64) }), /does not match/);
+  assert.equal((await episodeHandoff(dir)).next, 'wait_for_image');
+
+  // Import slide 1 via CLI (--import ... --import-token ...).
+  const cliImp1 = spawnSync(process.execPath, ['scripts/draw-image.mjs', '--import', dir, prep1.attempt, raw1, '--import-token', prep1.import_token], { encoding: 'utf8' });
+  assert.equal(cliImp1.status, 0, cliImp1.stderr);
+  const draft1 = cliImp1.stdout.trim();
+  assert.deepEqual(await prepareExternal({ episodeDir: dir, slide: 1 }), { reused: true, file: draft1 });
+  assert.deepEqual(await readFile(join(draft1, '..', 'response.bin')), await readFile(raw1));
+  assert.equal(JSON.parse(await readFile(join(draft1, '..', 'request.json'), 'utf8')).model, 'agy/image-generator');
+  assert.equal(execFileSync('magick', ['identify', '-format', '%m %w %h %Q %[jpeg:sampling-factor]', draft1], { encoding: 'utf8' }), 'JPEG 1080 1440 95 1x1,1x1,1x1');
+
+  // Handoff offers lookahead 2 while slide 1 is in review.
+  const h1 = await episodeHandoff(dir);
+  assert.equal(h1.next, 'review');
+  assert.equal(h1.lookahead, 2);
+
+  // Prepare lookahead slide 2 via CLI (--prepare-lookahead) and reject slide 1 while lookahead 2 is pending!
+  const cliPrep2 = spawnSync(process.execPath, ['scripts/draw-image.mjs', '--prepare-lookahead', dir, '2'], { encoding: 'utf8' });
+  assert.equal(cliPrep2.status, 0, cliPrep2.stderr);
+  const prep2 = JSON.parse(cliPrep2.stdout);
+  assert.equal(prep2.attempt, 'drafts/002-a1');
+  const hDuring = await episodeHandoff(dir);
+  assert.equal(hDuring.next, 'review');
+  assert.equal(hDuring.in_progress.slide, 2);
+  assert.equal(hDuring.in_progress.external, true);
+  assert.equal(hDuring.lookahead, undefined);
+  await assert.rejects(changeEpisode(dir, 'reopen'), /Episode blocked/);
+
+  // Reject slide 1 while lookahead 2 is still pending; handoff waits for lookahead 2 to finish importing.
+  await rejectImage(dir, relative(dir, draft1), 'Sửa dấu chữ giữ');
+  assert.equal((await episodeHandoff(dir)).next, 'wait_for_image');
+
+  // Import lookahead slide 2; handoff then prioritizes repairing slide 1 while keeping slide 2 draft.
+  const cliImp2 = spawnSync(process.execPath, ['scripts/draw-image.mjs', '--import', dir, prep2.attempt, raw2, '--import-token', prep2.import_token], { encoding: 'utf8' });
+  assert.equal(cliImp2.status, 0, cliImp2.stderr);
+  const draft2 = cliImp2.stdout.trim();
+  assert.equal(JSON.parse(await readFile(join(draft2, '..', 'request.json'), 'utf8')).plan.lookahead, true);
+  assert.equal((await episodeHandoff(dir)).next, 'repair');
+
+  // Cannot reject lookahead draft before reviewing slide 1.
+  await assert.rejects(rejectImage(dir, relative(dir, draft2), 'Too early'), /Only the current review draft/);
+
+  // Prepare repair for slide 1: prompt includes the rejection note.
+  const prep1b = await prepareExternal({ episodeDir: dir, slide: 1 });
+  assert.match(prep1b.prompt, /Sửa lỗi ở lượt trước: Sửa dấu chữ giữ/);
+  const draft1b = await importExternal({ episodeDir: dir, attempt: prep1b.attempt, importFile: raw1Repair, importToken: prep1b.import_token });
+  assert.notEqual(draft1b, draft1);
+  await exportSlide(dir, relative(dir, draft1b), 'Checked slide 1');
+
+  // Now slide 2 is ready for review using the prefetched lookahead draft.
+  const h2 = await episodeHandoff(dir);
+  assert.equal(h2.next, 'review');
+  assert.equal(h2.page.slide, 2);
+  assert.equal(h2.page.file, relative(dir, draft2));
+  await exportSlide(dir, relative(dir, draft2), 'Checked slide 2');
+
+  assert.equal((await episodeHandoff(dir)).next, 'finalize');
+  const finalized = await changeEpisode(dir, 'finalize');
+  assert.equal(finalized.status, 'ready_for_review');
+  assert.match((await episodePrompt(dir, 1)).prompt, /Giữ nguyên chữ và dấu\./);
+  const bundle = await episodeBundle(dir);
+  assert.equal(bundle.files.length, 2);
+  assert.equal((await changeEpisode(dir, 'publish')).status, 'published');
+  assert.match((await episodePrompt(dir, 2)).prompt, /Trang hai\./);
+});
+
+test('AGY import rejects stale/tampered requests and recovers from interrupted imports and ImageMagick failures', async t => {
+  const dir = await locked(t, [page('Bản cũ.')]);
+  const ext = await temp(t);
+  const rawOld = join(ext, 'old.png');
+  const rawNew = join(ext, 'new.png');
+  await writeFile(rawOld, png('green'));
+  await writeFile(rawNew, png('blue'));
+
+  // Prepare for old script, reconcile, edit script, re-lock: old attempt and old import_token cannot be imported.
+  const prepOld = await prepareExternal({ episodeDir: dir, slide: 1 });
+  await recoverAttempt(dir, prepOld.attempt, { note: 'Script revised before import' });
+  await changeEpisode(dir, 'reopen');
+  const ep = await readEpisode(dir);
+  ep.slides[0].text = 'Bản mới đã sửa.';
+  await writeEpisode(dir, ep);
+  await changeEpisode(dir, 'lock');
+  await assert.rejects(importExternal({ episodeDir: dir, attempt: prepOld.attempt, importFile: rawOld, importToken: prepOld.import_token }), /pending AGY attempt/);
+
+  const prepNew = await prepareExternal({ episodeDir: dir, slide: 1 });
+  assert.notEqual(prepNew.import_token, prepOld.import_token);
+  await assert.rejects(importExternal({ episodeDir: dir, attempt: prepNew.attempt, importFile: rawOld, importToken: prepOld.import_token }), /does not match/);
+
+  // Tampering with episode.json on disk after prepare must fail import without writing response.bin.
+  const epPath = join(dir, EPISODE_JSON);
+  const lockedJson = await readFile(epPath);
+  const tampered = JSON.parse(lockedJson);
+  tampered.slides[0].text = 'Sửa lén.';
+  await writeFile(epPath, `${JSON.stringify(tampered, null, 2)}\n`);
+  await assert.rejects(importExternal({ episodeDir: dir, attempt: prepNew.attempt, importFile: rawNew, importToken: prepNew.import_token }), /changed since lock|not locked/);
+  await writeFile(epPath, lockedJson);
+
+  // Crash recovery 1: mismatched response.bin on disk must be rejected without overwriting.
+  const rawSaved = join(dir, prepNew.attempt, 'response.bin');
+  const statusFile = join(dir, prepNew.attempt, 'status.json');
+  await writeFile(rawSaved, await readFile(rawOld));
+  await assert.rejects(importExternal({ episodeDir: dir, attempt: prepNew.attempt, importFile: rawNew, importToken: prepNew.import_token }), /Existing response\.bin does not match/);
+  await rm(rawSaved);
+
+  // Crash recovery 2: interrupted after checkpointing status=received:
+  // (a) existing mismatched response.bin -> handoff reports IMG_RAW_MISMATCH (import_resumable: false), not IMG_IMPORT_INCOMPLETE.
+  const newBytes = await readFile(rawNew);
+  const newHash = sha256Bytes(newBytes);
+  await writeFile(statusFile, JSON.stringify({ state: 'received', response_sha256: newHash }));
+  await writeFile(rawSaved, await readFile(rawOld));
+  const hMismatch = await episodeHandoff(dir);
+  assert.equal(hMismatch.next, 'resolve_attempt');
+  assert.equal(hMismatch.blocked.code, 'IMG_RAW_MISMATCH');
+  assert.equal(hMismatch.blocked.raw_recoverable, false);
+  assert.equal(hMismatch.blocked.import_resumable, false);
+  assert.equal(hMismatch.blocked.raw_present, true);
+  assert.equal(hMismatch.blocked.expected_response_sha256, newHash);
+  await assert.rejects(importExternal({ episodeDir: dir, attempt: prepNew.attempt, importFile: rawNew, importToken: prepNew.import_token }), /Existing response\.bin does not match/);
+  // Moving mismatched response.bin aside restores IMG_IMPORT_INCOMPLETE (import_resumable: true).
+  await rename(rawSaved, join(dir, prepNew.attempt, 'response.bin.mismatch'));
+  const hIncomplete = await episodeHandoff(dir);
+  assert.equal(hIncomplete.next, 'resolve_attempt');
+  assert.equal(hIncomplete.blocked.code, 'IMG_IMPORT_INCOMPLETE');
+  assert.equal(hIncomplete.blocked.raw_recoverable, false);
+  assert.equal(hIncomplete.blocked.import_resumable, true);
+  assert.equal(hIncomplete.blocked.expected_response_sha256, newHash);
+  // Simulate ImageMagick failing during resumed --import: response.bin must be written and stay recoverable via --normalize.
+  const fakeBin = await temp(t);
+  await writeFile(join(fakeBin, 'magick'), '#!/bin/sh\necho "magick failed" >&2\nexit 1\n', { mode: 0o700 });
+  const failedImport = spawnSync(process.execPath, [
+    'scripts/draw-image.mjs', '--import', dir, prepNew.attempt, rawNew, '--import-token', prepNew.import_token,
+  ], { encoding: 'utf8', env: { PATH: fakeBin } });
+  assert.equal(failedImport.status, 1);
+  assert.match(failedImport.stderr, /raw image preserved in response\.bin/);
+
+  assert.deepEqual(await readFile(rawSaved), newBytes);
+  assert.equal(JSON.parse(await readFile(statusFile, 'utf8')).state, 'normalize_failed');
+  const hBlocked = await episodeHandoff(dir);
+  assert.equal(hBlocked.next, 'resolve_attempt');
+  assert.equal(hBlocked.blocked.code, 'IMG_NORMALIZE');
+  assert.equal(hBlocked.blocked.raw_recoverable, true);
+
+  // Crash recovery 3: even if interrupted with matching response.bin while status was still external_pending, --import resumes without EEXIST.
+  await writeFile(statusFile, JSON.stringify({ state: 'external_pending' }));
+  const resumed = await importExternal({ episodeDir: dir, attempt: prepNew.attempt, importFile: rawNew, importToken: prepNew.import_token });
+  assert.equal(execFileSync('magick', ['identify', '-format', '%m %w %h %Q %[jpeg:sampling-factor]', resumed], { encoding: 'utf8' }), 'JPEG 1080 1440 95 1x1,1x1,1x1');
+  assert.equal((await episodeHandoff(dir)).next, 'review');
+
+  // Verify --normalize also recovers when image.jpg is removed after normalize_failed.
+  await rm(resumed);
+  await writeFile(statusFile, JSON.stringify({ state: 'normalize_failed', response_sha256: sha256Bytes(newBytes) }));
+  const recovered = await recoverAttempt(dir, prepNew.attempt);
+  assert.equal(execFileSync('magick', ['identify', '-format', '%m %w %h %Q %[jpeg:sampling-factor]', recovered], { encoding: 'utf8' }), 'JPEG 1080 1440 95 1x1,1x1,1x1');
+  assert.equal((await episodeHandoff(dir)).next, 'review');
+});
+
+test('AGY image-generator --prepare-character + --import creates normalized character draft and integrates with lock/slide', async t => {
+  const { dir } = await createEpisode(await temp(t), 'Test', 'Original request');
+  const ext = await temp(t);
+  const id = 'AGY_CHAR';
+  const version = 'v1';
+  const ep = await readEpisode(dir);
+  await writeEpisode(dir, { ...ep, slides: [{ ...page('Nhân vật mới.'), characters: [{ id, version }] }] });
+  const promptFile = join(dir, 'character-prompt.txt');
+  await writeFile(promptFile, 'One character, no text.');
+  const rawChar = join(ext, 'char.png');
+  const rawSlide = join(ext, 'slide1.png');
+  await writeFile(rawChar, png('purple'));
+  await writeFile(rawSlide, png('teal'));
+
+  const cliPrepChar = spawnSync(process.execPath, ['scripts/draw-image.mjs', '--prepare-character', dir, `${id}/${version}`, promptFile], { encoding: 'utf8' });
+  assert.equal(cliPrepChar.status, 0, cliPrepChar.stderr);
+  const prepChar = JSON.parse(cliPrepChar.stdout);
+  assert.equal((await episodeHandoff(dir)).next, 'wait_for_image');
+  assert.equal((await episodeHandoff(dir)).in_progress.character, `${id}/${version}`);
+
+  const cliImpChar = spawnSync(process.execPath, ['scripts/draw-image.mjs', '--import', dir, prepChar.attempt, rawChar, '--import-token', prepChar.import_token], { encoding: 'utf8' });
+  assert.equal(cliImpChar.status, 0, cliImpChar.stderr);
+  const charDraft = cliImpChar.stdout.trim();
+  assert.equal(JSON.parse(await readFile(join(charDraft, '..', 'request.json'), 'utf8')).model, 'agy/image-generator');
+  assert.equal(execFileSync('magick', ['identify', '-format', '%m %w %h %Q %[jpeg:sampling-factor]', charDraft], { encoding: 'utf8' }), 'JPEG 1080 1440 95 1x1,1x1,1x1');
+
+  const hDraft = await episodeHandoff(dir);
+  assert.equal(hDraft.next, 'prepare_script');
+  assert.deepEqual(hDraft.character_drafts, [{ target: `${id}/${version}`, file: relative(dir, charDraft) }]);
+
+  const reference = join(dir, 'references', id, version);
+  await mkdir(reference, { recursive: true });
+  await writeFile(join(reference, 'reference.jpg'), await readFile(charDraft));
+  await writeFile(join(reference, 'character.json'), JSON.stringify({ references: ['reference.jpg'], identity: { face: 'Calm face' } }));
+  await changeEpisode(dir, 'lock');
+
+  const prepSlide = await prepareExternal({ episodeDir: dir, slide: 1 });
+  const slideDraft = await importExternal({ episodeDir: dir, attempt: prepSlide.attempt, importFile: rawSlide, importToken: prepSlide.import_token });
+  const slideReq = JSON.parse(await readFile(join(slideDraft, '..', 'request.json'), 'utf8'));
+  assert.equal(slideReq.model, 'agy/image-generator');
+  assert.equal(slideReq.references.length, 2);
+  await exportSlide(dir, relative(dir, slideDraft), 'Checked slide with character');
+  assert.equal((await changeEpisode(dir, 'finalize')).status, 'ready_for_review');
 });

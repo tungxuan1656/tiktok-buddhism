@@ -5,6 +5,7 @@ export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', 
 export const DEFAULT_STYLE_REL = join('references', 'user-style-v1', 'example-01-original.png');
 
 export const IMAGE_MODEL = 'cx/gpt-image-2.6-flare';
+export const AGY_IMAGE_MODEL = 'agy/image-generator';
 export const IMAGE_SIZE = '1024x1536';
 export const IMAGE_OUTPUT_FORMAT = 'jpeg';
 export const IMAGE_ENDPOINT = 'http://localhost:20128/v1/images/generations?response_format=binary';
@@ -28,7 +29,7 @@ export const VALID_MODES = ['original', 'adaptation', 'verbatim'];
 export const VALID_SCENE_TYPES = ['event', 'simile', 'concept'];
 export const VALID_SLIDE_ROLES = ['cover', 'quote', 'commentary', 'closing'];
 
-export const UNRESOLVED_STATES = new Set(['prepared', 'in_flight', 'unknown', 'received', 'normalize_failed']);
+export const UNRESOLVED_STATES = new Set(['prepared', 'in_flight', 'external_pending', 'unknown', 'received', 'normalize_failed']);
 export const RECONCILED_STATES = new Set(['reconciled_failed', 'reconciled_superseded']);
 
 export const INTERNAL_PATTERNS = [

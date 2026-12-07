@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { changeEpisode } from '../scripts/episode-tools.mjs';
 import { assertEpisodeIdentity, bundleTag, deliverableStatus, episodeBundle, EpisodeStateError, imageBytes, isEpisodeCode, readEpisode } from '../scripts/lib/episode.mjs';
 import { withEpisodeLock } from '../scripts/lib/lock.mjs';
-import { attemptState, imageError, LOOKAHEAD_GUARD, LookaheadStateError, lookaheadCanReview, statIfPresent } from '../scripts/lib/resume.mjs';
+import { attemptState, imageError, isExternalPending, LOOKAHEAD_GUARD, LookaheadStateError, lookaheadCanReview, statIfPresent } from '../scripts/lib/resume.mjs';
 import { TIKTOK_DRAFT_ID, validTikTokDraftResult } from '../scripts/tiktok-draft.mjs';
 import { TelegramError } from './api.mjs';
 
@@ -387,7 +387,7 @@ export class Bot {
           const ep = await this.episode(code);
           if (ep.status === 'published' && ep.legacy) return false;
           const { blocked: error, running } = await attemptState(dir);
-          if (running && lookaheadCanReview(error)) return null;
+          if ((running && lookaheadCanReview(error)) || isExternalPending(error)) return null;
           if (error) {
             const uncertain = error.state === 'in_flight' || error.state === 'unknown';
             const errorCode = imageError(error);

@@ -7,7 +7,7 @@
 - Nền giấy gần trắng, sáng trung tính và thoáng; không phủ tông kem/vàng
   hoặc tô kín nền bằng phong cảnh. Biểu cảm trang nghiêm, hiền hòa, tiết chế.
 - Khung dọc 3:4; thành phẩm **JPEG quality 95, 1080 × 1440**, chroma 4:4:4.
-  Dùng [wrapper API](image-api.md) để giữ raw, đo ảnh, fit + padding và
+  Dùng [wrapper API](image-api.md) (hoặc [`/skill:use-agy-image-generator`](../.agents/skills/use-agy-image-generator/SKILL.md) khi người dùng chỉ định) để giữ raw, đo ảnh, fit + padding và
   nén ngay trong script; không crop/méo/chèn chữ hoặc mã hóa lại khi xuất. PNG
   cũ vẫn hợp lệ, không tự chuyển đổi kho. Phải kiểm tra chữ sau nén.
 - **Bố cục linh hoạt theo nội dung**, không bắt buộc tỷ lệ vùng chữ/tranh hay

@@ -8,6 +8,8 @@
 
 ## Vẽ gối đầu, kiểm từng trang
 
+> Tùy chọn thay thế: nếu người dùng chủ động gọi [`/skill:use-agy-image-generator`](../.agents/skills/use-agy-image-generator/SKILL.md), tạo ảnh mẫu nhân vật và vẽ/sửa từng slide bằng subagent `image-generator` của Google Antigravity theo hướng dẫn trong skill đó thay cho gọi `scripts/draw-image.mjs`, nhưng vẫn giữ nguyên các bước khóa kịch bản, chuẩn hóa JPEG 95 (4:4:4, 1080 × 1440), kiểm tra từng trang sau nén và giới hạn tối đa 3 lượt ảnh nháp/trang.
+
 1. Khi bắt đầu vẽ hoặc tiếp quản tập, chạy `node scripts/episode-tools.mjs handoff episodes/Tn` (`status` cùng kết quả). Làm theo `next`, không vẽ lại trang đã đạt. Với `draw`/`repair` chạy `node scripts/draw-image.mjs --slide episodes/Tn N`; với `review` dùng đúng JPEG nháp đang có.
 2. Khi JPEG hiện tại đã sẵn sàng kiểm, nếu trang chưa chốt kế tiếp cần vẽ hoặc sửa (được báo bằng `lookahead: M` trong handoff), chạy `node scripts/draw-image.mjs --lookahead episodes/Tn M` bằng chế độ chạy nền của công cụ terminal, rồi kiểm trang hiện tại ngay. Không chạy thêm request khi lượt gối đầu chưa xong. Nếu công cụ không thể chờ tiến trình nền và lấy kết quả đáng tin cậy, làm tuần tự với `--slide`.
 3. Mở đúng JPEG đã nén của trang đang kiểm, không kiểm trang gối đầu trước. So từng dòng, ký tự nhìn thấy, dấu và dấu câu với `slides[N-1].text`; phóng to nếu chưa đọc được. So chữ với mẫu phong cách, khả năng đọc trên điện thoại, bố cục và mẫu nhân vật. Không coi ảnh API trả về là đã đạt.

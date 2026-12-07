@@ -5,7 +5,7 @@ import { assertEpisodeIdentity, blockingEpisodeAttempt, bundleTag, canLookahead,
 import { EpisodeLockBusyError, withEpisodeLock } from './lib/lock.mjs';
 import { confineTargetPath, stripDotSlash, writeAtomic } from './lib/paths.mjs';
 import { REPO_ROOT } from './lib/policy.mjs';
-import { attemptIssue, attemptState, episodeAttempts, imageError, LookaheadStateError, lookaheadCanReview, readRejection, rejectionPath, statIfPresent, verifiedDraft } from './lib/resume.mjs';
+import { attemptIssue, attemptState, canReviewWhileBlocked, episodeAttempts, imageError, isExternalPending, LookaheadStateError, lookaheadCanReview, readRejection, rejectionPath, statIfPresent, verifiedDraft } from './lib/resume.mjs';
 import { slidePrompt } from './lib/prompt.mjs';
 
 export async function createEpisode(root, title, request) {
@@ -99,12 +99,16 @@ export async function episodeHandoff(dir) {
       return { ...base, next: 'inspect_attempt', issue: error.message };
     }
     const { attempts, blocked, running } = state;
-    if (blocked && !running) return { ...base, next: 'resolve_attempt', blocked: await attemptIssue(dir, blocked) };
+    const externalActive = isExternalPending(blocked);
+    if (blocked && !running && !externalActive) return { ...base, next: 'resolve_attempt', blocked: await attemptIssue(dir, blocked) };
     if (deliverableStatus(episode.status)) {
       try { return { ...base, next: 'done', files: (await episodeBundle(dir)).files.map(f => f.file) }; }
       catch (error) { return { ...base, next: 'inspect_artifact', issue: error.message }; }
     }
     if (episode.status === 'draft') {
+      if (externalActive) {
+        return { ...base, next: 'wait_for_image', in_progress: { slide: null, character: blocked.plan.target ?? null, path: blocked.path, external: true } };
+      }
       const planned = new Set((Array.isArray(episode.slides) ? episode.slides : []).flatMap(slide =>
         Array.isArray(slide?.characters) ? slide.characters.map(c => `${c?.id}/${c?.version}`) : []));
       const character_drafts = [];
@@ -121,11 +125,13 @@ export async function episodeHandoff(dir) {
     const { validation } = await loadValidated(dir);
     const pages = await episodePages(dir, validation, attempts);
     const [page, following] = pages.filter(p => p.action !== 'keep');
+    const active = running || externalActive;
     const failure = running && !lookaheadCanReview(blocked);
-    const in_progress = running ? { slide: blocked.plan.slide, path: blocked.path } : undefined;
-    const lookahead = !running && canLookahead(page, following) ? following.slide : undefined;
+    const in_progress = active ? { slide: blocked.plan.slide ?? null, path: blocked.path, ...(externalActive ? { external: true } : {}) } : undefined;
+    const lookahead = !active && canLookahead(page, following) ? following.slide : undefined;
+    const canReview = canReviewWhileBlocked(blocked, running) && page?.action === 'review';
     return { ...base, kept: pages.filter(p => p.action === 'keep').map(p => p.slide), total: pages.length,
-      next: running && (failure || page?.action !== 'review') ? 'wait_for_image' : page?.action ?? 'finalize',
+      next: active && (failure || !canReview) ? 'wait_for_image' : page?.action ?? 'finalize',
       page, blocked: failure ? await attemptIssue(dir, blocked) : page?.blocked, in_progress, lookahead };
   }, { timeoutMs: 500 }).catch(error => {
     if (!(error instanceof EpisodeLockBusyError)) throw error;
@@ -138,7 +144,7 @@ export async function rejectImage(dir, input, note) {
   const file = stripDotSlash(input);
   return withEpisodeLock(dir, async () => {
     const { attempts, blocked, running } = await attemptState(dir);
-    if (blocked && (!lookaheadCanReview(blocked) || !running)) {
+    if (blocked && !canReviewWhileBlocked(blocked, running)) {
       throw new EpisodeStateError(`Episode blocked by ${blocked.path} (${imageError(blocked)}); run handoff`);
     }
     const episode = await readEpisode(dir);
@@ -169,6 +175,17 @@ export async function rejectImage(dir, input, note) {
   });
 }
 
+export async function episodePrompt(dir, slide) {
+  return withEpisodeLock(dir, async () => {
+    const { episode, validation } = await loadValidated(dir);
+    if (!Number.isInteger(slide) || slide < 1 || slide > episode.slides.length) {
+      throw new EpisodeStateError('Invalid slide number');
+    }
+    const pages = await episodePages(dir, validation, await episodeAttempts(dir));
+    return slidePrompt(dir, episode, validation, slide, pages[slide - 1]?.rejected?.note);
+  }, { timeoutMs: 500 });
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [command, arg, ...rest] = process.argv.slice(2);
   try {
@@ -180,14 +197,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     else if (['handoff', 'status'].includes(command) && !rest.length) result = await episodeHandoff(dir);
     else if (['lock', 'reopen', 'finalize', 'publish'].includes(command) && !rest.length) result = await changeEpisode(dir, command);
     else if (command === 'reject' && rest.length === 3 && rest[1] === '--note') result = await rejectImage(dir, rest[0], rest[2]);
-    else if (command === 'prompt' && rest.length === 1) {
-      const slide = Number(rest[0]);
-      const { episode, validation } = await loadValidated(dir);
-      if (!Number.isInteger(slide) || slide < 1 || slide > episode.slides.length) throw new Error('Invalid slide number');
-      const state = await episodeHandoff(dir);
-      if (state.next === 'busy' || state.next === 'inspect_attempt') throw new Error(state.issue ?? 'Episode busy; run handoff again');
-      result = slidePrompt(dir, episode, validation, slide, state.page?.slide === slide ? state.page.rejected?.note : undefined);
-    } else throw new Error('Unknown command or invalid arguments');
+    else if (command === 'prompt' && rest.length === 1) result = await episodePrompt(dir, Number(rest[0]));
+    else throw new Error('Unknown command or invalid arguments');
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error(error.message);

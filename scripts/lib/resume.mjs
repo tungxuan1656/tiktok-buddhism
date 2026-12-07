@@ -1,7 +1,7 @@
 import { lstat, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { sha256Bytes } from './fingerprint.mjs';
-import { MAX_EPISODE_JSON_BYTES, MAX_IMAGE_BYTES, RECONCILED_STATES, UNRESOLVED_STATES } from './policy.mjs';
+import { AGY_IMAGE_MODEL, MAX_EPISODE_JSON_BYTES, MAX_IMAGE_BYTES, RECONCILED_STATES, UNRESOLVED_STATES } from './policy.mjs';
 import { acquireEpisodeLock, LOOKAHEAD_LOCK } from './lock.mjs';
 import { confineRelativeFile, confineTargetPath, writeAtomic } from './paths.mjs';
 import { ImageDecoderError, isSha256, readImageInfo } from './schema.mjs';
@@ -59,14 +59,16 @@ export async function readAttemptRecord(draftDirPath, entryName) {
 
   const plan = req?.plan ?? rec?.plan;
   const validState = ['invalid_input', 'succeeded', 'failed'].includes(rec?.state) || UNRESOLVED_STATES.has(rec?.state) || RECONCILED_STATES.has(rec?.state);
-  if (!validState || (rec.state === 'prepared' && plan?.lookahead !== true) || (rec.state !== 'invalid_input' && rec.mode !== 'normalize' &&
+  if (!validState || (rec.state === 'prepared' && plan?.lookahead !== true) ||
+      (rec.state === 'external_pending' && req?.model !== AGY_IMAGE_MODEL) ||
+      (rec.state !== 'invalid_input' && rec.mode !== 'normalize' &&
       (typeof plan?.file !== 'string' || typeof plan.character !== 'boolean' || (!plan.character && !Number.isSafeInteger(plan.slide))))) {
     throw new Error(`Corrupted attempt metadata in drafts/${entryName}`);
   }
   if (!req || !isSha256(req.request_sha256) || !isSha256(req.slide_content_sha256)) {
     throw new Error(`Missing request provenance in drafts/${entryName}`);
   }
-  return { ...rec, plan, slide_content_sha256: req.slide_content_sha256, request_sha256: req.request_sha256 };
+  return { ...rec, plan, model: req.model, slide_content_sha256: req.slide_content_sha256, request_sha256: req.request_sha256 };
 }
 
 export async function episodeAttempts(dir) {
@@ -86,6 +88,9 @@ export async function episodeAttempts(dir) {
 }
 
 export const lookaheadCanReview = attempt => ['in_flight', 'received'].includes(attempt?.state);
+export const isExternalPending = attempt => attempt?.state === 'external_pending' && attempt?.model === AGY_IMAGE_MODEL;
+export const canReviewWhileBlocked = (blocked, running) => (running && lookaheadCanReview(blocked)) ||
+  (isExternalPending(blocked) && blocked.plan.lookahead === true);
 export const LOOKAHEAD_GUARD = '.lookahead-active.json';
 
 export class LookaheadStateError extends Error {
@@ -143,7 +148,7 @@ export async function attemptState(dir) {
   const lock = await lookaheadLockId(dir);
   const claimed = guard && attempts.find(a => a.path === guard.path && a.request_sha256 === guard.requestSha256 && a.plan.lookahead === true);
   if ((guard && (!claimed || guard.lock !== lock)) ||
-      (!lock && blocked?.plan.lookahead === true && blocked.state !== 'prepared')) throw new LookaheadStateError();
+      (!lock && blocked?.plan.lookahead === true && blocked.state !== 'prepared' && blocked.model !== AGY_IMAGE_MODEL)) throw new LookaheadStateError();
   if (!lock) return { attempts, blocked, running: false };
   let release;
   try { release = await acquireEpisodeLock(dir, { name: LOOKAHEAD_LOCK, timeoutMs: 0, probe: true }); }
@@ -188,7 +193,35 @@ export async function attemptIssue(dir, attempt) {
   const issue = { path: attempt.path, name: attempt.name, state: attempt.state, slide: attempt.plan.slide ?? null,
     character: attempt.plan.character ? attempt.plan.target : null,
     code: attempt.state === 'succeeded' ? 'IMG_DRAFT_DAMAGED' : imageError(attempt) };
-  try { return { ...issue, raw_recoverable: !!await verifiedRawResponse(dir, attempt) }; }
+  try {
+    const rawOk = !!await verifiedRawResponse(dir, attempt);
+    if (!rawOk && attempt.state === 'received' && attempt.model === AGY_IMAGE_MODEL && isSha256(attempt.response_sha256)) {
+      const rawPath = join(dir, `${attempt.path}/response.bin`);
+      const rawStat = await statIfPresent(rawPath);
+      if (!rawStat) {
+        return {
+          ...issue,
+          code: 'IMG_IMPORT_INCOMPLETE',
+          raw_recoverable: false,
+          import_resumable: true,
+          expected_response_sha256: attempt.response_sha256,
+        };
+      }
+      const sameHash = rawStat.isFile() && rawStat.size <= MAX_IMAGE_BYTES &&
+        sha256Bytes(await readFile(rawPath)) === attempt.response_sha256;
+      if (!sameHash) {
+        return {
+          ...issue,
+          code: 'IMG_RAW_MISMATCH',
+          raw_recoverable: false,
+          import_resumable: false,
+          raw_present: true,
+          expected_response_sha256: attempt.response_sha256,
+        };
+      }
+    }
+    return { ...issue, raw_recoverable: rawOk };
+  }
   catch (error) {
     if (!(error instanceof ImageDecoderError)) throw error;
     return { ...issue, raw_recoverable: null, raw_issue: error.message };
@@ -199,6 +232,7 @@ export function imageError(attempt) {
   if (!attempt) return null;
   const { state, http_status: status } = attempt;
   if (state === 'prepared') return 'IMG_NOT_SENT';
+  if (state === 'external_pending') return 'IMG_EXTERNAL_PENDING';
   if (state === 'normalize_failed' || state === 'received') return 'IMG_NORMALIZE';
   if (Number.isInteger(status) && status >= 300 && status <= 599) return `IMG_HTTP_${status}`;
   return attempt.error_code === 'IMG_TIMEOUT' ? 'IMG_TIMEOUT' : 'IMG_UNKNOWN';

@@ -19,7 +19,7 @@ If not already read in the current session, read these before drafting or genera
 - `docs/visual-style.md`
 - `characters/README.md`
 - `templates/README.md`
-- `docs/image-api.md`
+- `docs/image-api.md` (or `.agents/skills/use-agy-image-generator/SKILL.md` if the user explicitly invoked `/skill:use-agy-image-generator`)
 
 Use the template, the current style reference, and the source and character assets relevant to this episode. Do not load stacks of past episodes or inspect CLI internals unless a specific question or failure requires it.
 
@@ -42,7 +42,7 @@ Use the template, the current style reference, and the source and character asse
    - `original` / `adaptation`: state grounding or mark agent-proposed illustration in `evidence`.
    - `text`: include only reader-facing copy (no episode codes, workflow statuses, or meta-notes).
    - Closing slide: end directly on the final `quote` or `commentary` slide; do not add a `closing` slide saying `"Hết"` or repeating `"Trích sách..."` (the source citation belongs on the opening `cover` slide only, unless the user explicitly provides distinct closing copy).
-4. If a new character is needed, after writing all 1–35 slides in `draft` status, place a prompt file inside `episodes/Tn/` and generate a text-free character reference per `docs/image-api.md`:
+4. If a new character is needed, after writing all 1–35 slides in `draft` status, place a prompt file inside `episodes/Tn/` and generate a text-free character reference. If the user explicitly invoked `/skill:use-agy-image-generator`, follow `.agents/skills/use-agy-image-generator/SKILL.md` (`--prepare-character` → `image-generator` → `--import ... --import-token ...`) instead of calling the local API; otherwise generate per `docs/image-api.md`:
    ```bash
    node scripts/draw-image.mjs --character episodes/Tn ID/v1 episodes/Tn/character-prompt.txt [REF ...]
    ```
@@ -65,7 +65,7 @@ node scripts/episode-tools.mjs lock episodes/Tn
    node scripts/draw-image.mjs --slide episodes/Tn N
    ```
    - When handoff returns `lookahead: M`, start `node scripts/draw-image.mjs --lookahead episodes/Tn M` in the background. Review the current JPEG while it runs. Wait for that one request before sending another; if the current slide is rejected, keep the prefetched JPEG and repair the current slide first. Fall back to sequential drawing if the terminal cannot track the background command.
-   - Never call the image API directly, retry automatically, or switch model/provider. On API errors, stop the episode, preserve recovery files, and report per `docs/image-api.md`.
+   - Never call the image API directly, retry automatically, or switch model/provider. On API errors, stop the episode, preserve recovery files, and report per `docs/image-api.md`. If the user explicitly invoked `/skill:use-agy-image-generator`, use AGY's `image-generator` per `.agents/skills/use-agy-image-generator/SKILL.md` instead of `scripts/draw-image.mjs`.
 3. Open the **compressed JPEG** (`episodes/Tn/drafts/.../image.jpg`), zooming in if needed, and verify every line, character, diacritic, and punctuation mark against `slides[N-1].text`. Also check soft rounded sans-serif lettering in dark brown `#4B2F1E`, clean off-white paper background, layout balance, and character consistency per `docs/visual-style.md`.
 4. Record the outcome once, immediately before moving to the next slide. Keep per-slide results in the check or reject record, not in `notes.md`:
    - Pass:

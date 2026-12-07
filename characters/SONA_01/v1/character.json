@@ -1,0 +1,41 @@
+{
+  "id": "SONA_01",
+  "name": "Tôn giả Sona",
+  "aliases": [
+    "Tôn giả Sona",
+    "Sona"
+  ],
+  "version": "v1",
+  "status": "generated",
+  "identity": {
+    "face": "Mặt trái xoan thanh tú, trẻ khoảng 25–30 tuổi, da sáng ấm, lông mày thanh thẳng, mắt hiền hòa điềm tĩnh, không râu ria.",
+    "hair": "Đầu cạo trọc gọn gàng, thấy chân tóc mờ tự nhiên.",
+    "body": "Vóc dáng thanh mảnh, cân đối.",
+    "clothing": "Y cà sa màu nâu đất dịu (nâu gụ nhạt), nếp vải mềm mại; phủ vai trái, vai phải để trần; không trang sức."
+  },
+  "keep": [
+    "Cùng khuôn mặt trẻ thanh tú, đầu cạo trọc và biểu cảm điềm tĩnh trong ảnh mẫu.",
+    "Cùng màu y nâu đất dịu và cách phủ vai trái, vai phải để trần; phân biệt rõ với y vàng đất của Đức Phật.",
+    "Chất liệu 2D chì màu, nét mảnh, nền giấy gần trắng thoáng."
+  ],
+  "can_vary": [
+    "Ngồi thiền, đứng, đi thiền hành hoặc chắp tay lắng nghe theo cảnh",
+    "Hướng nhìn và tư thế tay tự nhiên",
+    "Biểu cảm trầm tư, trăn trở, lắng nghe hoặc an lạc tùy cảnh"
+  ],
+  "avoid": [
+    "Râu hoặc ria mép",
+    "Trang sức, hào quang hoặc vật phụ không có trong cảnh",
+    "Đổi màu y sang vàng đất giống Đức Phật"
+  ],
+  "references": [
+    "reference.jpg"
+  ],
+  "provenance": {
+    "kind": "generated_character_reference",
+    "episode": "T80",
+    "attempt": "drafts/character-SONA_01-v1-a1",
+    "note": "Tạo bằng draw-image.mjs --character theo phong cách hiện hành, đã kiểm tra JPEG95 không chữ."
+  },
+  "review_note": "Chưa được người dùng duyệt. Ảnh mẫu định danh Tôn giả Sona dùng cho T80."
+}
