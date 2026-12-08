@@ -161,12 +161,13 @@ export class Bot {
     const [rawCommand = '', rawArg, ...extra] = authorized ? message.text.trim().split(/\s+/) : [];
     const command = rawCommand.toLowerCase();
     const arg = rawArg?.toUpperCase();
-    if ((command === '/get' || command === 'get') && isEpisodeCode(arg) && !extra.length) {
-      await this.sendEpisode(arg, consume);
+    if ((command === '/get' || command === 'get') && !extra.length && (!rawArg || isEpisodeCode(arg))) {
+      if (arg) await this.sendEpisode(arg, consume);
+      else await this.sendFirstUnpublished(consume);
     } else if ((command === '/episodes' || command === 'episodes') && !rawArg) {
       await this.list(consume);
     } else if (command === '/start' || command === '/help' || command === '/get' || command === 'get') {
-      await this.telegram.say('Dùng /episodes (hoặc episodes) để xem danh sách. Ví dụ: get T37 để nhận ảnh và nội dung.', consume);
+      await this.telegram.say('Dùng /episodes để xem danh sách, /get để lấy tập chưa đăng có số nhỏ nhất, hoặc /get T37 để lấy một tập cụ thể.', consume);
     } else {
       consume();
     }
@@ -239,6 +240,16 @@ export class Bot {
     for (const chunk of splitChunks(`Danh sách tập:\n${lines.join('\n')}`)) {
       await this.telegram.say(chunk, beforePost);
     }
+  }
+
+  async sendFirstUnpublished(beforePost) {
+    const codes = await this.codes();
+    for (const code of codes.toReversed()) {
+      let ep;
+      try { ep = await this.episode(code); } catch { continue; }
+      if (ep.status !== 'published') return this.sendEpisode(code, beforePost);
+    }
+    return this.telegram.say('Không có tập nào chưa đăng.', beforePost);
   }
 
   async sendEpisode(code, beforePost) {

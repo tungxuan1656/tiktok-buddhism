@@ -492,6 +492,35 @@ test('notifies completion with view button, supports case-insensitive get, and h
   assert.equal(photos.length, 4);
 });
 
+test('bare get selects the lowest unpublished episode number', async t => {
+  const { root, dir } = await setup(t, 'Already published', ['Slide.']);
+  const published = { ...await readEpisode(dir), status: 'published' };
+  await writeEpisode(dir, published);
+  const { bot, delivery, messages, photos } = mock(root);
+  t.after(delivery.close);
+
+  await bot.update(update(1, '/get'));
+  assert.equal(messages.at(-1), 'Không có tập nào chưa đăng.');
+
+  const { dir: next } = await createEpisode(root, 'Next episode', 'Next request');
+  await writeEpisode(next, { ...await readEpisode(next), slides: published.slides });
+  const later = join(root, 'T10');
+  await mkdir(join(later, 'artifact'), { recursive: true });
+  await writeEpisode(later, { code: 'T10', title: 'Later episode', status: 'draft' });
+
+  await bot.update(update(2, '/get', 200));
+  assert.equal(messages.length, 1);
+  await bot.update(update(3, ' GET '));
+  assert.match(messages.at(-1), /^T2: .*chưa có bộ ảnh để gửi/);
+  assert.equal(photos.length, 0);
+
+  await changeEpisode(next, 'lock');
+  await fill(next, 1);
+  await bot.update(update(4, '/get'));
+  assert.equal(messages.at(-1), 'Next request');
+  assert.deepEqual(photos.map(photo => photo.name), ['T2-001.jpg']);
+});
+
 test('publish buttons distinguish caption-only edits and reject the old delivery format', async t => {
   const { root, dir } = await setup(t, 'Sửa riêng nội dung copy', ['Slide giữ nguyên.']);
   await fill(dir, 1);
