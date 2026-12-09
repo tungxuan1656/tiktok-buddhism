@@ -1,0 +1,44 @@
+{
+  "id": "NANDA_01",
+  "name": "Tôn giả Nanda (thiết kế minh họa)",
+  "aliases": [
+    "Nanda",
+    "Tôn giả Nanda"
+  ],
+  "version": "v1",
+  "status": "generated",
+  "identity": {
+    "face": "Nam tu sĩ Nam Á trẻ khoảng 28–30 tuổi, da sáng ấm, khuôn mặt trái xoan thanh tú cân đối, sống mũi thẳng, lông mày đen mảnh rõ nét, đôi mắt nâu sáng hiền hòa, nét mặt điềm tĩnh khiêm cung, không râu ria, tai bình thường.",
+    "hair": "Đầu cạo sạch trơn nhẵn, không tóc hoặc búi đỉnh đầu.",
+    "body": "Vóc dáng cao ráo thanh mảnh cân đối, người trưởng thành trẻ, chân trần.",
+    "clothing": "Y tăng màu nâu quế/vàng đất trầm phủ vai trái và để trần vai phải, nếp vải mềm dài gần cổ chân; không trang sức."
+  },
+  "keep": [
+    "Cùng khuôn mặt trái xoan thanh tú trẻ trung, sống mũi thẳng, lông mày mảnh, đầu cạo sạch, tai bình thường và không râu.",
+    "Cùng vóc dáng cao thanh mảnh, chân trần và phong cách 2D chì màu nét mảnh.",
+    "Không có búi tóc xoăn hay dái tai dài như Đức Phật."
+  ],
+  "can_vary": [
+    "Đứng, ngồi, bước đi, quỳ đảnh lễ và tư thế tay tự nhiên",
+    "Biểu cảm và hướng nhìn theo cảnh (khiêm cung, lắng nghe, an nhiên thanh tịnh)",
+    "Trạng thái y phục và chi tiết mắt theo diễn tiến câu chuyện: y phẳng mượt khéo ủi kèm viền mắt kẻ nhẹ và bát sáng bóng ở đoạn đầu, hoặc y phấn tảo vá mảnh vải nâu đất hoại sắc kèm mặt mộc và bát đất mộc ở đoạn sau"
+  ],
+  "avoid": [
+    "Tóc xoăn, búi đỉnh đầu hoặc dái tai dài như Đức Phật",
+    "Nếp nhăn tuổi trung niên như TYKHEO_01",
+    "Râu ria, trang sức, hào quang hoặc vật phụ không yêu cầu",
+    "Trình bày thiết kế này như diện mạo lịch sử đã được xác minh"
+  ],
+  "references": [
+    "reference.jpg"
+  ],
+  "provenance": {
+    "kind": "generated",
+    "model": "cx/gpt-image-2.6-flare",
+    "episode": "T95",
+    "draft": "drafts/character-NANDA_01-v1-a1",
+    "sha256": "81ec2b78704de8c099da5728c851d6f6e514c9a7a66814ae7d1782760d643f97",
+    "note": "Thiết kế minh họa quy ước tạo trong tập T95 cho Tôn giả Nanda; ảnh phong cách gốc chỉ gợi nét chì và nền giấy, không khẳng định diện mạo lịch sử."
+  },
+  "review_note": "Đã mở JPEG sau nén (1080x1440): một vị tu sĩ trẻ đứng đủ toàn thân chân trần, đầu cạo sạch, tai bình thường, mặt trái xoan thanh tú không râu, hai tay đan nhẹ trước thân tự nhiên, y nâu quế phủ vai trái để trần vai phải, nền giấy sáng sạch không chữ. Chưa được người dùng duyệt."
+}
