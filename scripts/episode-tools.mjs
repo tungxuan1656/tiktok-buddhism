@@ -1,14 +1,14 @@
-import { mkdir, mkdtemp, readdir, rename, rm } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { mkdir, mkdtemp, readdir, readFile, realpath, rename, rm } from 'node:fs/promises';
+import { extname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { assertEpisodeIdentity, blockingEpisodeAttempt, bundleTag, canLookahead, deliverableStatus, episodeBundle, episodePages, EpisodeStateError, imageBytes, isEpisodeCode, loadValidated, planHash, readEpisode, writeEpisode } from './lib/episode.mjs';
 import { EpisodeLockBusyError, withEpisodeLock } from './lib/lock.mjs';
-import { confineTargetPath, stripDotSlash, writeAtomic } from './lib/paths.mjs';
+import { confineExistingPath, confineTargetPath, stripDotSlash, writeAtomic } from './lib/paths.mjs';
 import { REPO_ROOT } from './lib/policy.mjs';
 import { attemptIssue, attemptState, canReviewWhileBlocked, episodeAttempts, imageError, isExternalPending, LookaheadStateError, lookaheadCanReview, readRejection, rejectionPath, statIfPresent, verifiedDraft } from './lib/resume.mjs';
 import { slidePrompt } from './lib/prompt.mjs';
 
-export async function createEpisode(root, title, request) {
+export async function createEpisode(root, title, request, { source = null } = {}) {
   if (!title?.trim() || title.length > 200 || !request?.trim() || Buffer.byteLength(request) > 32_000) {
     throw new Error('Provide a title (up to 200 characters) and the original request (up to 32 KB)');
   }
@@ -22,11 +22,33 @@ export async function createEpisode(root, title, request) {
     const staging = await mkdtemp(join(root, '.new-'));
     const dir = join(root, code);
     try {
-      await writeEpisode(staging, { code, title: title.trim(), request, mode: 'original', status: 'draft', source: null, slides: [] });
+      await writeEpisode(staging, { code, title: title.trim(), request, mode: 'original', status: 'draft', source, slides: [] });
       await rename(staging, dir);
     } finally { await rm(staging, { recursive: true, force: true }); }
     return { code, dir };
   });
+}
+
+export async function createEpisodeFromSourceFile(root, sourceFile, {
+  title,
+  repoRoot = REPO_ROOT,
+  sourcesRoot = join(repoRoot, 'sources'),
+} = {}) {
+  const { real, stat } = await confineExistingPath([sourcesRoot], sourceFile, { requireRegularFile: true });
+  if (extname(real).toLowerCase() !== '.txt') {
+    throw new Error(`Source file must be a .txt file inside sources/: ${sourceFile}`);
+  }
+  if (stat.size <= 0 || stat.size > 32_000) {
+    throw new Error('Source file must be non-empty and up to 32 KB');
+  }
+  const request = (await readFile(real, 'utf8')).replace(/\r\n/g, '\n').trim();
+  const resolvedTitle = title !== undefined
+    ? String(title).trim()
+    : request.split('\n').find(line => line.trim())?.trim() ?? '';
+  const realRepo = await realpath(repoRoot);
+  const repoSource = relative(realRepo, real).replaceAll('\\', '/');
+  const created = await createEpisode(root, resolvedTitle, request, { source: { repo_source: repoSource } });
+  return { ...created, title: resolvedTitle, repo_source: repoSource };
 }
 
 async function ensureUnblocked(dir) {
@@ -189,11 +211,16 @@ export async function episodePrompt(dir, slide) {
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [command, arg, ...rest] = process.argv.slice(2);
   try {
-    if (!arg) throw new Error('Usage: episode-tools.mjs new TITLE REQUEST | validate|lock|reopen|handoff|status|finalize|publish DIR | prompt DIR N | reject DIR FILE --note NOTE');
+    if (!arg) throw new Error('Usage: episode-tools.mjs new TITLE REQUEST | new --source-file PATH [--title TITLE] | validate|lock|reopen|handoff|status|finalize|publish DIR | prompt DIR N | reject DIR FILE --note NOTE');
     const dir = resolve(arg);
     let result;
-    if (command === 'new' && rest.length === 1) result = await createEpisode(join(REPO_ROOT, 'episodes'), arg, rest[0]);
-    else if (command === 'validate' && !rest.length) result = (await loadValidated(dir, { requireLock: false })).validation;
+    if (command === 'new' && arg === '--source-file' && rest.length === 1) {
+      result = await createEpisodeFromSourceFile(join(REPO_ROOT, 'episodes'), rest[0]);
+    } else if (command === 'new' && arg === '--source-file' && rest.length === 3 && rest[1] === '--title') {
+      result = await createEpisodeFromSourceFile(join(REPO_ROOT, 'episodes'), rest[0], { title: rest[2] });
+    } else if (command === 'new' && arg !== '--source-file' && rest.length === 1) {
+      result = await createEpisode(join(REPO_ROOT, 'episodes'), arg, rest[0]);
+    } else if (command === 'validate' && !rest.length) result = (await loadValidated(dir, { requireLock: false })).validation;
     else if (['handoff', 'status'].includes(command) && !rest.length) result = await episodeHandoff(dir);
     else if (['lock', 'reopen', 'finalize', 'publish'].includes(command) && !rest.length) result = await changeEpisode(dir, command);
     else if (command === 'reject' && rest.length === 3 && rest[1] === '--note') result = await rejectImage(dir, rest[0], rest[2]);

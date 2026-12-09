@@ -6,7 +6,7 @@ import { join, relative } from 'node:path';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { createEpisode, changeEpisode, episodeHandoff, episodePrompt, rejectImage } from '../scripts/episode-tools.mjs';
+import { createEpisode, createEpisodeFromSourceFile, changeEpisode, episodeHandoff, episodePrompt, rejectImage } from '../scripts/episode-tools.mjs';
 import { draw, importExternal, prepareExternal, recoverAttempt } from '../scripts/draw-image.mjs';
 import { exportSlide } from '../scripts/export-slide.mjs';
 import { checkPath, EPISODE_JSON, episodeBundle, loadValidated, readEpisode, writeEpisode } from '../scripts/lib/episode.mjs';
@@ -897,4 +897,50 @@ test('AGY image-generator --prepare-character + --import creates normalized char
   assert.equal(slideReq.references.length, 2);
   await exportSlide(dir, relative(dir, slideDraft), 'Checked slide with character');
   assert.equal((await changeEpisode(dir, 'finalize')).status, 'ready_for_review');
+});
+
+test('createEpisodeFromSourceFile reads confined .txt sources, preserves repo_source with verbatim validation, and blocks escapes', async t => {
+  const repoRoot = await temp(t);
+  const episodesRoot = join(repoRoot, 'episodes');
+  const sourceDir = join(repoRoot, 'sources', 'kinh-tri-an');
+  await mkdir(sourceDir, { recursive: true });
+  const sourceFile = join(sourceDir, '01-test.txt');
+  const content = 'HAI HẠNG NGƯỜI\r\nTrích Kinh Tăng Chi Bộ\r\n#tutap\r\nCó hai hạng người.\r\n';
+  await writeFile(sourceFile, content);
+  await writeFile(join(sourceDir, 'README.md'), '# Readme\n');
+  const outsideFile = join(repoRoot, 'outside.txt');
+  await writeFile(outsideFile, 'Outside\nBody\n');
+  const linkFile = join(sourceDir, 'link.txt');
+  await symlink(outsideFile, linkFile);
+
+  const created = await createEpisodeFromSourceFile(episodesRoot, sourceFile, { repoRoot });
+  assert.equal(created.code, 'T1');
+  assert.equal(created.title, 'HAI HẠNG NGƯỜI');
+  assert.equal(created.repo_source, 'sources/kinh-tri-an/01-test.txt');
+  const ep = await readEpisode(created.dir);
+  assert.equal(ep.title, 'HAI HẠNG NGƯỜI');
+  assert.equal(ep.request, 'HAI HẠNG NGƯỜI\nTrích Kinh Tăng Chi Bộ\n#tutap\nCó hai hạng người.');
+  assert.deepEqual(ep.source, { repo_source: 'sources/kinh-tri-an/01-test.txt' });
+
+  await writeFile(join(created.dir, 'source.txt'), 'Có hai hạng người.');
+  await writeEpisode(created.dir, {
+    ...ep,
+    mode: 'verbatim',
+    source: { ...ep.source, file: 'source.txt' },
+    slides: [
+      { ...page('HAI HẠNG NGƯỜI\nTrích Kinh Tăng Chi Bộ'), role: 'cover' },
+      { ...page('Có hai hạng người.'), role: 'quote' },
+    ],
+  });
+  const lockedRes = await changeEpisode(created.dir, 'lock');
+  assert.equal(lockedRes.status, 'locked');
+
+  const custom = await createEpisodeFromSourceFile(episodesRoot, sourceFile, { repoRoot, title: 'Tiêu đề tùy chỉnh' });
+  assert.equal(custom.code, 'T2');
+  assert.equal(custom.title, 'Tiêu đề tùy chỉnh');
+  assert.equal((await readEpisode(custom.dir)).title, 'Tiêu đề tùy chỉnh');
+
+  await assert.rejects(() => createEpisodeFromSourceFile(episodesRoot, join(sourceDir, 'README.md'), { repoRoot }), /must be a \.txt file/);
+  await assert.rejects(() => createEpisodeFromSourceFile(episodesRoot, outsideFile, { repoRoot }), /escapes allowed directory/);
+  await assert.rejects(() => createEpisodeFromSourceFile(episodesRoot, linkFile, { repoRoot }), /Symlink is not allowed/);
 });

@@ -1,9 +1,10 @@
 ---
 name: new-episode
 description: >-
-  Create a new Buddhist slide episode end-to-end from a prompt or tagged
-  Markdown brief (for example /new-episode @brief.md) through ready_for_review.
-  Use when the user asks to start a new episode.
+  Create a new Buddhist slide episode end-to-end from a prompt, tagged
+  Markdown brief, or tagged .txt file under sources/ (for example
+  /new-episode @sources/kinh-tri-an/01-hai-hang-nguoi-khong-the-tra-on-du.txt)
+  through ready_for_review. Use when the user asks to start a new episode.
 ---
 
 # Create a New Episode
@@ -25,20 +26,26 @@ Use the template, the current style reference, and the source and character asse
 
 ## 2. Lock Down the Brief and Sources
 
-1. Capture the user's content from the prompt after `/new-episode` or the content section of the tagged file (see [brief-template.md](./references/brief-template.md)). Save it verbatim in `request` for Telegram, excluding production instructions. Do not silently correct wording, spelling, or punctuation. Ask before changing the text unless the user has already authorized the correction; update `request` before locking.
+1. Capture the user's content from the prompt after `/new-episode`, a tagged `.txt` file under `sources/`, or the content section of a tagged Markdown brief (see [brief-template.md](./references/brief-template.md)). Save it verbatim in `request` for Telegram, excluding production instructions. Do not silently correct wording, spelling, or punctuation. Ask before changing the text unless the user has already authorized the correction; update `request` before locking.
 2. Classify the episode mode as `original`, `adaptation`, or `verbatim` per `docs/editorial.md`.
-3. **Set the source**: if the supplied text is complete and clear, use it as-is, label it user-provided, and do not reopen the local corpus or search the web. Ask before drafting if text is missing, quotation or attribution is unclear, or an anomaly could change the meaning. Consult external sources only if the user requests verification; follow `docs/editorial.md` and do not claim an edition was verified unless it was checked.
+3. **Set the source**: if the user tagged a `.txt` file under `sources/`, read that exact file (and check its sibling `README.md` row for any editorial notes/speaker notes); otherwise if the supplied text is complete and clear, use it as-is, label it user-provided, and do not reopen the local corpus or search the web. Ask before drafting if text is missing, quotation or attribution is unclear, or an anomaly could change the meaning. Consult external sources only if the user requests verification; follow `docs/editorial.md` and do not claim an edition was verified unless it was checked.
 4. If keeping verbatim wording readable exceeds the 35-slide maximum (including cover/closing), ask how to split across episodes rather than shrinking text or cutting quotes.
 
 ## 3. Allocate Code and Prepare Script
 
-1. Allocate the next episode directory via script (never invent a code or print the episode code onto slides):
-   ```bash
-   node scripts/episode-tools.mjs new "Episode Title" "User-provided content"
-   ```
+1. Allocate the next episode directory via script (never invent a code, pre-assign codes in `sources/`, or print the episode code onto slides).
+   - When the input is a `.txt` file under `sources/`, allocate directly from that file so `title`, verbatim `request`, and `source.repo_source` are populated cleanly:
+     ```bash
+     node scripts/episode-tools.mjs new --source-file sources/<source-dir>/<file>.txt
+     ```
+     *(Add `--title "Custom Title"` only if the episode title should differ from the first line of the file.)*
+   - Otherwise, allocate with inline title and content:
+     ```bash
+     node scripts/episode-tools.mjs new "Episode Title" "User-provided content"
+     ```
 2. Search `characters/` for matching characters (read both JSON metadata and reference images; pick the highest version number with `user_approved`, otherwise `generated`; never use `retired`).
 3. Write all slides directly into `episodes/Tn/artifact/episode.json` following `templates/episode.json`; do not repeat the full script in chat. Break lines or slides at natural points for readability before locking, without changing source wording or punctuation:
-   - `verbatim`: save `episodes/Tn/source.txt` and align segments accurately.
+   - `verbatim`: save `episodes/Tn/source.txt` and align segments accurately. When created with `--source-file`, keep `source.repo_source` alongside `"file": "source.txt"` in `episode.source`.
    - `original` / `adaptation`: state grounding or mark agent-proposed illustration in `evidence`.
    - `text`: include only reader-facing copy (no episode codes, workflow statuses, or meta-notes).
    - Closing slide: end directly on the final `quote` or `commentary` slide; do not add a `closing` slide saying `"Hết"` or repeating `"Trích sách..."` (the source citation belongs on the opening `cover` slide only, unless the user explicitly provides distinct closing copy).
@@ -84,5 +91,6 @@ node scripts/episode-tools.mjs lock episodes/Tn
    ```bash
    node scripts/episode-tools.mjs finalize episodes/Tn
    ```
-2. Report the episode directory path (`episodes/Tn`), title, and verified slide count (`ready_for_review`) to the user. If comparable log metrics are already available, use the T36 baseline in `docs/workflow.md`; do not delay handoff to collect metrics.
-3. Never call Telegram directly, publish posts, or mark `published` without explicit user confirmation.
+2. If the episode came from a file in `sources/` (`source.repo_source`), update the matching row in `sources/<source-dir>/README.md` with the allocated `Tn` code and `ready_for_review` status, and update the progress count in `sources/<source-dir>/README.md` and `sources/README.md`.
+3. Report the episode directory path (`episodes/Tn`), title, and verified slide count (`ready_for_review`) to the user. If comparable log metrics are already available, use the T36 baseline in `docs/workflow.md`; do not delay handoff to collect metrics.
+4. Never call Telegram directly, publish posts, or mark `published` without explicit user confirmation.

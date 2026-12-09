@@ -9,7 +9,8 @@ Thư mục này lưu **bản văn bản nguồn đã chỉnh trang và chuẩn h
 
 - Mỗi đầu sách/nguồn là một thư mục con đặt tên `kebab-case` không dấu (tránh lỗi chuẩn hóa Unicode NFD/NFC trên macOS và Git).
 - Bên trong mỗi thư mục nguồn có một tệp `README.md` ghi tên tiếng Việt đầy đủ và bảng mục lục đối chiếu từng bài với mã tập `Tn`.
-- Các bài nguồn lưu dạng `.txt` thuần, không lẫn cú pháp Markdown, có thể nạp trực tiếp vào `/new-episode` và dùng làm nguyên văn `request`.
+- Các bài nguồn lưu dạng `.txt` thuần, không lẫn cú pháp Markdown, có thể nạp trực tiếp vào `/new-episode` bằng lệnh `node scripts/episode-tools.mjs new --source-file sources/<nguồn>/<tệp>.txt` và dùng làm nguyên văn `request`.
+- Không cấp mã tập sẵn trong `sources/`: toàn kênh dùng chung một chuỗi mã `Tn` do `scripts/episode-tools.mjs` cấp khi dựng tập, sau đó cập nhật ngược mã `Tn` và trạng thái vào cột `Tập` trong `sources/<nguồn>/README.md`.
 
 ## Danh mục nguồn
 
@@ -17,3 +18,4 @@ Thư mục này lưu **bản văn bản nguồn đã chỉnh trang và chuẩn h
 | --- | --- | --- | --- |
 | Lời Phật dạy trong kinh tạng Nikaya – Tập 1 | [`loi-phat-day-trong-kinh-tang-nikaya-tap-1/`](loi-phat-day-trong-kinh-tang-nikaya-tap-1/README.md) | 93 | 93/93 tập |
 | Lời Phật dạy trong kinh tạng Nikaya – Tập 2 | [`loi-phat-day-trong-kinh-tang-nikaya-tap-2/`](loi-phat-day-trong-kinh-tang-nikaya-tap-2/README.md) | 99 | 0/99 tập |
+| Kinh Tri Ân (Kinh Tăng Chi Bộ) | [`kinh-tri-an/`](kinh-tri-an/README.md) | 1 | 0/1 tập |
