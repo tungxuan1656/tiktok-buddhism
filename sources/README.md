@@ -16,3 +16,4 @@ Thư mục này lưu **bản văn bản nguồn đã chỉnh trang và chuẩn h
 | Nguồn | Thư mục | Số bài | Tiến độ |
 | --- | --- | --- | --- |
 | Lời Phật dạy trong kinh tạng Nikaya – Tập 1 | [`loi-phat-day-trong-kinh-tang-nikaya-tap-1/`](loi-phat-day-trong-kinh-tang-nikaya-tap-1/README.md) | 93 | 93/93 tập |
+| Lời Phật dạy trong kinh tạng Nikaya – Tập 2 | [`loi-phat-day-trong-kinh-tang-nikaya-tap-2/`](loi-phat-day-trong-kinh-tang-nikaya-tap-2/README.md) | 99 | 0/99 tập |
