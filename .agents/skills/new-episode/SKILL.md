@@ -34,7 +34,7 @@ Use the template, the current style reference, and the source and character asse
 
 ## 3. Allocate Code and Prepare Script
 
-1. Choose the episode `title` (<= 90 characters) and cover slide copy using `.agents/skills/title-hook/SKILL.md` based strictly on the scripture (`quote`) text, unless the user explicitly specified a fixed title. Then allocate the next episode directory via script (never invent a code, pre-assign codes in `sources/`, or print the episode code onto slides).
+1. Choose the episode `title` (<= 90 characters) and cover slide copy using `.agents/skills/title-hook/SKILL.md` grounded in the scripture (`quote`) text (or brief and `evidence` for `original`/`adaptation` episodes without `quote`), honoring any exact title or cover wording specified by the user. Then allocate the next episode directory via script (never invent a code, pre-assign codes in `sources/`, or print the episode code onto slides).
    - When the input is a `.txt` file under `sources/`, allocate directly from that file so `title`, verbatim `request`, and `source.repo_source` are populated cleanly:
      ```bash
      node scripts/episode-tools.mjs new --source-file sources/<source-dir>/<file>.txt --title "<Finalized Title>"

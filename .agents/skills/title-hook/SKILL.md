@@ -1,111 +1,86 @@
 ---
 name: title-hook
 description: >-
-  Đặt câu hỏi, câu dẫn hoặc tiêu đề mộc làm title và chữ trang bìa cho tập
-  slide Phật giáo theo đúng ý kinh, giữ ranh giới giữa Kinh gốc và Lời bàn,
-  không đánh tráo khái niệm, không cố làm hook với bài bình lặng và giữ giọng
-  tiếng Việt tự nhiên như người viết. Dùng khi gọi /title-hook, khi chọn
-  title/bìa cho tập mới, hoặc khi sửa bìa tập cũ.
+  Đặt tiêu đề, câu hỏi, câu trích đắt hoặc tiêu đề mộc cho trang bìa (`cover`)
+  và ô Tiêu đề TikTok (`title`) của tập slide Phật giáo. Kết hợp 5 hàng rào
+  Chánh pháp với nguyên lý giữ chân ở lần nhìn đầu và cú vuốt đầu của carousel
+  ngắn trên TikTok, giữ giọng tiếng Việt tự nhiên như người viết, tránh phòng
+  thủ quá mức và không cố làm hook với bài thuần giáo lý. Dùng khi gọi
+  /title-hook, khi chọn title/bìa cho tập mới, hoặc khi sửa/rà soát bìa tập cũ.
 ---
 
 # Đặt tiêu đề và câu dẫn trang bìa (`title-hook`)
 
-Soạn `title` (điền vào ô Tiêu đề của TikTok, tối đa 90 ký tự) và chữ trên trang bìa (`role: "cover"`) sao cho người lướt TikTok hiểu ngay vấn đề và muốn đọc tiếp, nhưng giữ trọn sự trung thực với kinh gốc và giọng tiếng Việt tự nhiên, điềm đạm của người thật.
+Soạn `episode.title` (điền vào ô Tiêu đề TikTok, tối đa 90 ký tự) và chữ trên trang bìa (`slides[0].text`, `role: "cover"`) sao cho người lướt TikTok hiểu ngay bài nói về điều gì và muốn vuốt sang trang 2, nhưng vẫn giữ trọn Chánh pháp, đủ điều kiện/phạm vi của lời kinh và nghe tự nhiên như tiếng Việt của người thật.
 
-## 1. Phạm vi áp dụng và ranh giới bắt buộc
+Skill này chắt lọc nguyên lý giữ chân, cấu trúc carousel và rà lỗi mở đầu cho ảnh trượt Phật giáo trên TikTok. Đây là hướng dẫn theo mẫu hình để nâng chất lượng biên tập, không hứa hẹn bài sẽ lên xu hướng.
 
-- Chỉ áp dụng cho `episode.title` và chữ trang bìa (`slides[0].text` với `role: "cover"`).
-- Tuyệt đối không dùng skill này để sửa, rút gọn hay diễn đạt lại phần kinh văn nguyên văn (`quote`), phần `LỜI BÀN` hay `request` của người dùng.
-- Đối chiếu [biên tập](../../../docs/editorial.md) khi gắn vào kịch bản tập.
+## 1. Phạm vi, chế độ áp dụng và quyền ưu tiên
 
-## 2. Năm hàng rào Chánh pháp (bất di bất dịch)
+- **Phạm vi và nguồn làm căn cứ:** Với tập có `quote` (`verbatim` hoặc chuyển thể sát nguồn), dùng phần `quote` làm **nguồn làm căn cứ**. Với tập ở chế độ `original` hoặc `adaptation` không có phần `quote`, dùng brief người dùng, [biên tập](../../../docs/editorial.md), `evidence` và nội dung tập đã soạn làm **nguồn làm căn cứ** — không bịa `quote` và không gán lời tự viết thành lời Đức Phật.
+- **Tuyệt đối không chỉnh sửa nội dung nguồn:** Không dùng skill này để sửa, rút gọn hay diễn đạt lại phần Kinh gốc (`quote`), phần `LỜI BÀN` (`commentary`) hay `request` nguyên văn của người dùng (kể cả hashtag đã có trong `request`). Không tự thêm hashtag hay sắp xếp lại `request` để làm SEO. `request` luôn bất biến dù người dùng có chốt tiêu đề hay không.
+- **Ưu tiên chỉ định của người dùng:** Nếu người dùng chốt nguyên văn `episode.title`, chữ trang bìa (`slides[0].text`), hoặc cả hai bằng hai câu khác nhau, giữ đúng các trường người dùng đã chốt theo [biên tập](../../../docs/editorial.md) và [quy trình](../../../docs/workflow.md). Nếu câu người dùng chốt gây mâu thuẫn rõ với nguồn làm căn cứ hoặc `episode.title` vượt giới hạn kỹ thuật xuất bản (> 90 ký tự), báo rõ vấn đề để người dùng quyết định thay vì tự ý sửa.
+- **Quy tắc dùng chung và ngoại lệ khi agent tự đề xuất tách `episode.title` với `slides[0].text`:**
+  - **Mặc định dùng chung một câu** cho cả `episode.title` và chữ chính trên trang bìa (`slides[0].text`) để giữ nhất quán và gọn quy trình.
+  - **Ba điều kiện sau chi phối khi agent tự đề xuất tách thành hai câu** (và ngay cả khi người dùng chỉ định hai câu khác nhau, hai trường vẫn cần giữ cùng trục ý và giữ rào chắn đối tượng bắt buộc trên ảnh bìa — nếu mâu thuẫn thì báo người dùng thay vì tự sửa):
+    1. Tách ra mang lại lợi ích rõ rệt: chữ bìa gọn, dễ đọc nhanh trên khung ảnh hơn, còn `episode.title` giữ thuật ngữ Kinh chuẩn xác, pháp số hoặc tên nhân vật để định vị và tìm kiếm tốt hơn (ví dụ bìa `Năm uẩn như bọt nước`, `title` `Quán năm uẩn qua thí dụ bọt nước`).
+    2. Cả hai câu đều đúng 100% nguồn làm căn cứ, hứa cùng một ý cốt lõi, không mâu thuẫn nhau; mọi rào chắn đối tượng bắt buộc (như `người xuất gia`, `Tỳ kheo` khi bỏ đi dễ làm người xem hiểu sai đạo Phật cực đoan) vẫn phải hiện rõ ngay trên ảnh bìa, không đẩy hết sang `episode.title`.
+    3. Không sửa `request` nguyên văn.
+  - Không tách chỉ vì có hai trường; khi câu dùng chung đã gọn và đúng, luôn chọn dùng chung.
+- **Nguồn trích sách trên ảnh:** Theo [biên tập](../../../docs/editorial.md) và [phong cách](../../../docs/visual-style.md), mặc định không vẽ dòng `Trích sách: ...` lên ảnh bìa hay trang cuối; chỉ ghi nguồn ở trang bìa đầu tập khi người dùng yêu cầu rõ. Khi có yêu cầu đó, dòng nguồn chỉ thuộc phần ảnh bìa (đặt tách riêng gọn dưới tiêu đề chính), không nhập vào `episode.title` và không tính chung vào mốc 90 ký tự của `episode.title`.
 
-1. **Đọc trọn văn bản nguồn trước khi viết và tách rạch ròi Kinh gốc với Lời bàn.**
-   - Không đặt tiêu đề chỉ dựa vào tên tệp, vài dòng đầu hay trí nhớ về bài kinh khác.
-   - Hễ tiêu đề dùng chủ ngữ `Đức Phật dạy...`, `Thế Tôn nói...`, `Theo Đức Phật...` thì **100% ý trong tiêu đề phải nằm trực tiếp trong phần Kinh gốc (`quote`)**, tuyệt đối không trộn ý diễn giải từ phần `LỜI BÀN` (ví dụ: nếu Kinh chỉ nói về nụ cười đúng pháp còn `LỜI BÀN` mới bàn sang chuyện "giải trí", không được viết "Đức Phật dạy cách giải trí").
-2. **Đúng 100% ý kinh và giữ chặt rào chắn đối tượng lời dạy.**
-   - Phân biệt rõ lời dạy trong kinh dành cho **Tỳ kheo / người xuất gia**, cho **cư sĩ tại gia**, hay cho **mọi người**.
-   - Không lược bỏ chữ `người xuất gia` hoặc `Tỳ kheo` chỉ để câu nghe gần gũi hơn mà khiến số đông cư sĩ hiểu lầm đạo Phật cực đoan (cấm cười đùa, cấm giao tiếp đời thường).
-   - Mọi câu hỏi hoặc câu dẫn trên bìa phải được chính phần kinh bên trong trả lời trực tiếp, không suy diễn hệ quả ngoài văn bản.
-3. **Không đánh tráo khái niệm và không làm trượt tầng nghĩa thuật ngữ.**
-   - Không biến lời dạy tu tập, giữ giới, xả ly thành mẹo làm giàu, thu hút tài lộc, thành công sự nghiệp hay công thức tâm lý đại chúng.
-   - Không biến thí dụ, ẩn dụ (`simile`) thành sự kiện lịch sử có thật.
-   - Không biến lời dạy có điều kiện thành lời hứa tuyệt đối kiểu cầu may hay đổi vận.
-   - Không gán lời Tỳ kheo, cư sĩ hay tác giả sách thành lời Đức Phật.
-   - Chỉ thay cụm thuật ngữ kinh điển cứng nhắc bằng từ ngữ đời thường khi cách nói mới vẫn giữ nguyên bản chất và rào chắn ngữ cảnh (ví dụ dùng `người xuất gia` thay cho `trong giới luật bậc Thánh` khi không làm sai ý). Giữ nguyên thuật ngữ chuyên môn nếu thay đi sẽ làm trượt nghĩa (như `Sơ thiền`, `Tỳ kheo`, `hoàn tục`, `đoạn tận` trong định học).
-4. **Được phép bỏ hook với bài nội dung đều đều hoặc thuần liệt kê.**
-   - Nhiều đoạn kinh mang tính liệt kê pháp số, tụng đọc hoặc thuần định học, không có nút thắt kịch tính hay câu hỏi đời sống tự nhiên.
-   - Tuyệt đối không cố gồng tạo tò mò hay bẻ cong câu chuyện để kiếm hook; hãy chọn **Tiêu đề mộc** (nêu thẳng, gọn, trung thực chủ đề bài kinh hoặc giữ tên gốc nếu đã rõ).
-5. **Không đặt câu hỏi kích động phán xét, chia rẽ hay khẩu nghiệp.**
-   - Với các đề tài nhạy cảm (`hoàn tục`, `giới luật Tăng đoàn`, `tội lỗi`, `người nữ`, `ngoại đạo`, `phạm giới`), tránh lối đặt câu hỏi giật gân hoặc gài thế đối đầu dễ kéo bình luận công kích chư Tăng, chê bai tôn giáo khác hay tranh cãi hệ phái.
+## 2. Năm nguyên lý cốt lõi
 
-## 3. Chọn đúng kiểu tiêu đề theo tính chất bài
+1. **Đúng nghĩa trước, lực hút sau.** Không bao giờ lấy độ ngắn hay độ bắt mắt để bù cho một lỗi làm lệch ý kinh, rơi điều kiện hay đánh tráo khái niệm.
+2. **Rõ nghĩa ngay lần nhìn đầu thắng sự bóng bẩy.** Nếu người lướt phải giải mã ẩn dụ lơ lửng mới hiểu bài nói chuyện gì, họ sẽ vuốt qua. Nhưng rõ nghĩa không có nghĩa là làm phẳng hay bóp méo thuật ngữ cốt lõi.
+3. **Tiêu đề là lời hứa phải trả bằng chính nguồn làm căn cứ.** Bìa gợi hỏi hay nêu vấn đề gì, các trang nội dung gốc bên trong (`quote` ở tập trích kinh, hoặc nội dung đã soạn theo brief/`evidence` ở tập không có `quote`) phải trực tiếp trả lời đúng điều đó, đúng điều kiện đó, không mượn ý từ `LỜI BÀN`.
+4. **Cân bằng giữa rào chắn Chánh pháp và giọng người thật.** Tránh hai thái cực: một bên là giật tít/văn AI/bán hàng; bên kia là phòng thủ quá mức, nhét đủ mọi chủ ngữ và câu hỏi kiểu đề kiểm tra vào một dòng nặng nề.
+5. **Tiêu đề mộc là một lựa chọn ngang hàng, không phải phương án hạng hai.** Với bài thuần giáo lý, liệt kê pháp số hay định học mà cố làm hook sẽ gượng hoặc sai nghĩa, chọn ngay Tiêu đề mộc gọn, sáng và đúng từ khóa.
 
-Sau khi đọc trọn phần Kinh gốc, xếp bài vào một trong ba nhóm:
+## 3. Quy trình làm việc 4 bước
 
-### Nhóm A: Có câu hỏi đời sống hoặc tình huống ứng xử rõ ràng
-Phù hợp với các bài về hiếu đạo, gia đình, lời nói, sân hận, chọn bạn, xử lý lời chửi mắng, giữ tài sản, đối diện mất mát.
-- **Cách đặt:** Một câu hỏi trực tiếp, ngắn gọn, chạm đúng điều người bình thường cũng từng băn khoăn, giữ đúng đối tượng lời dạy.
-- **Ví dụ đạt:**
-  - `Theo Đức Phật, con cái nên làm gì để báo hiếu cha mẹ?`
-  - `Bị người khác mắng chửi, Đức Phật phản ứng thế nào?`
-  - `Đức Phật dạy người xuất gia nên giữ nụ cười thế nào cho đúng pháp?`
+### Bước 1: Đọc trọn nguồn và ghi một dòng chốt trục nghĩa
+Đọc hết từng câu của nguồn làm căn cứ (toàn bộ `quote` ở tập trích kinh, hoặc brief, `evidence` và nội dung đã soạn ở tập không có `quote`) trước khi nghĩ tiêu đề — không đặt từ tên bài cũ, trí nhớ hay `LỜI BÀN`. Chốt rõ 4 dữ kiện thành một dòng gọn trong đầu hoặc bản nháp:
+- **Ai nói** (Thế Tôn, Tôn giả Anuruddha, Tôn giả Sāriputta, cư sĩ...)
+- **Nói với ai** (Tỳ kheo, cư sĩ, một nhân vật cụ thể...) và **đối tượng đang được nói tới** (người xuất gia, bốn hạng người ở đời, năm uẩn...)
+- **Mệnh đề cốt lõi kèm điều kiện** (thí dụ hay sự kiện, có điều kiện bắt buộc nào như *hoan hỷ đúng pháp*, *tu tập sung mãn*, *đoạn tận*, *như lý quán sát*...)
+- **Câu đáp nằm ở đoạn/trang nào** trong nguồn làm căn cứ
 
-### Nhóm B: Có tình huống bất ngờ, đối đáp hoặc thí dụ giàu hình ảnh
-Phù hợp với các tích truyện có mở nút, câu trả lời ngược lẽ thường, hoặc thí dụ so sánh rõ hình ảnh.
-- **Cách đặt:** Câu dẫn nêu đúng tình huống mở đầu hoặc hình ảnh thí dụ có thật trong phần kinh; giữ đúng danh phận thí dụ nếu đó là `simile`.
-- **Ví dụ đạt:**
-  - `Khi một Tỳ kheo muốn hoàn tục, Đức Phật đã nói gì?`
-  - `Vì sao Đức Phật kể ví dụ con mèo nuốt chuột để nhắc các Tỳ kheo?`
-  - `Ví dụ con rùa rút mai và lời Phật dạy về việc giữ tâm`
+### Bước 2: Quyết định chọn Tiêu đề mộc hay thử các góc đặt câu
+Đối chiếu [references/dharma-guardrails.md](references/dharma-guardrails.md).
+- Nếu bài thuần liệt kê pháp số, định học chuyên môn hoặc đã có một câu mộc rất sáng và đúng từ khóa, chọn thẳng **Tiêu đề mộc** — không cần ép đủ nhiều góc.
+- Nếu bài có câu trích đắt đứng độc lập được, có tình huống/thí dụ rõ hình ảnh, có câu hỏi sắc hoặc có tương phản nằm ngay trong lời kinh, mở [references/hook-archetypes.md](references/hook-archetypes.md) và nháp **2 đến 3 góc thật sự khác nhau** (không viết nhiều câu chỉ đổi vài từ của cùng một khuôn).
+- **Phân biệt rõ hai loại câu:**
+  - *Trích nguyên văn:* phải chép đúng từng chữ, dấu thanh, dấu câu và hoa/thường của bản trích, không cắt mất mệnh đề điều kiện chi phối; chỉ khi đó mới gọi là trích nguyên văn.
+  - *Tiêu đề biên tập:* diễn đạt lại dựa trên nguồn làm căn cứ, không đặt trong dấu ngoặc kép để giả làm nguyên văn lời kinh.
 
-### Nhóm C: Nội dung bình lặng, thuần giáo lý, liệt kê pháp số
-Phù hợp với các đoạn kệ ngắn, liệt kê danh mục pháp, định học thuần túy, hoặc bài vốn không có nút thắt tự nhiên.
-- **Cách đặt:** Dùng **Tiêu đề mộc**, không cố tạo câu hỏi gượng gạo; nêu thẳng chủ đề một cách sáng rõ, bình dị.
-- **Ví dụ đạt:**
-  - `Bốn hạng người có lỗi và không lỗi nơi thân, khẩu, ý theo lời Phật dạy`
-  - `Sáu pháp cần đoạn tận để đạt được Sơ thiền`
-  - `Năm điều người cư sĩ nên quán chiếu mỗi ngày`
+### Bước 3: Kiểm bằng hai phép thử cốt lõi và bảng kiểm
+Mở [references/anti-patterns-and-voice.md](references/anti-patterns-and-voice.md) và [assets/hook-checklist.md](assets/hook-checklist.md), chạy lần lượt hai phép thử:
+1. **Phép thử "Bìa đứng một mình":** Đọc riêng chữ bìa (và nhìn riêng tranh bìa ở kích thước nhỏ) mà chưa thấy Trang 2. Người xem có hiểu đúng bài nói về gì không? Có nguy cơ hiểu lầm sang quy phạm sai, điều kiện bị rơi, biến thí dụ thành sự kiện lịch sử, hay hiểu lầm đạo Phật cực đoan không? Nếu đọc riêng bìa đã lệch nghĩa, Trang 2 không cứu được — phải sửa bìa ngay.
+2. **Phép thử "Trang 2 xác nhận và chỉ đúng câu đáp":** Vuốt từ Trang 1 sang Trang 2, người xem có thấy ngay bối cảnh hoặc tuyến chuyện liên quan khi nguồn cho phép (dù câu đáp trọn vẹn có thể nằm ở trang sau) và xác minh được câu đáp nằm đúng trong nguồn làm căn cứ không? Đọc to chữ bìa lên: có tự nhiên trong một hơi, không nghe giống văn dịch hay câu hỏi kiểm tra bài cũ? Và kiểm riêng `episode.title` có nằm gọn trong **≤ 90 ký tự** (ô Tiêu đề TikTok) không?
 
-## 4. Quy trình 5 bước và bộ lọc giọng người thật
+### Bước 4: Đồng bộ với hình ảnh bìa, Trang 2 và luồng xuất bản
+Đối chiếu [references/tiktok-carousel-packaging.md](references/tiktok-carousel-packaging.md) và [biên tập](../../../docs/editorial.md):
+- Phối hợp **chữ bìa + tranh bìa** theo phép thử che chữ / che tranh để hai lớp bổ trợ nhau và không sinh ra cách hiểu sai thứ hai.
+- Sắp xếp nhịp từ Trang 2 trở đi theo mạch ý tự nhiên của nguyên văn (không đảo câu kinh, không cắt câu dẫn bắt buộc, không nhét thêm câu re-hook/CTA ngoài nguồn).
+- Với cấu trúc phần `LỜI BÀN`, trang kết cố định và ô Mô tả TikTok, tuân theo đúng quy định hiện hành trong [biên tập](../../../docs/editorial.md), [quy trình](../../../docs/workflow.md) và [tiktok-schedule](../tiktok-schedule/SKILL.md).
 
-1. **Tóm trục thật của phần Kinh gốc (`quote`):** Xác định trong 1 câu: ai nói, nói với ai (Tỳ kheo, cư sĩ hay mọi người), dạng chuyện kể hay thí dụ hay liệt kê pháp, và ý cốt lõi đoạn kinh thực sự giải đáp.
-2. **Chọn nhóm A, B hay C:** Nếu thấy phải bẻ ý, thêm kịch tính hoặc mượn ý từ `LỜI BÀN` mới ra được câu hỏi, chuyển ngay sang Nhóm C (Tiêu đề mộc) hoặc bám sát lại đúng ý kinh.
-3. **Viết nháp 2 đến 3 phương án ngắn:**
-   - Mục tiêu **8 đến 15 chữ**, tối đa khoảng 18 chữ khi cần đủ rào chắn ngữ cảnh, và **bắt buộc không quá 90 ký tự** (giới hạn ô Tiêu đề của TikTok Studio).
-   - Kiểm tra 4 câu gác cổng cho từng phương án:
-     1. Đọc hết phần Kinh gốc có trả lời trọn vẹn câu này mà không phải mượn ý từ `LỜI BÀN` không?
-     2. Có giữ đúng đối tượng lời dạy (người xuất gia, cư sĩ hay mọi người) không?
-     3. Có đánh tráo khái niệm, biến thí dụ thành chuyện thật hay dễ kích thích bình luận phán xét không?
-     4. Đọc to lên một hơi có nghe thuận miệng như lời người bình thường kể lại không?
-4. **Lọc sạch dấu vết viết kiểu AI và giọng câu kéo:**
-   Viết thẳng điều cụ thể cho một người đọc cụ thể, bỏ hết khung câu làm màu. Loại bỏ ngay các lỗi sau:
-   - **Công thức đối lập làm màu ("không phải X, mà là Y"):** tránh kiểu `Báo hiếu không phải cho tiền, mà là...`, `không chỉ X, mà còn Y`, trừ khi chính câu kinh dùng đúng đối lập đó.
-   - **Câu cụt hai nhịp tạo kịch tính giả:** tránh kiểu `Một câu nói. Cả đời tỉnh thức.`, `Ngắn gọn. Nhưng khiến ai cũng lặng người.`
-   - **Mở đầu tỏ vẻ sâu sắc hoặc rào đón:** tránh `Sự thật ít ai biết về...`, `Điều cốt lõi thực sự của...`, `Bí mật đằng sau...`, `Đây là điều bạn cần biết...`, `Thật lòng mà nói...`.
-   - **Ép liệt kê ba vế cho kêu:** không gom thành bộ ba từ ngữ khi kinh không chia ba.
-   - **Dấu gạch ngang làm nhịp nối:** không dùng `—` hoặc `–` để nối vế làm điệu; viết một câu liền mạch hoặc dùng dấu phẩy, dấu hai chấm tự nhiên.
-   - **Từ phô trương, giật gân, giọng bán hàng hoặc thúc ép cảm xúc:** tránh `chấn động`, `thức tỉnh`, `đắt giá`, `xương máu`, `chìa khóa vàng`, `chữa lành`, `sốc`, `không thể bỏ qua`, `99% người hiểu sai`, `Đọc mà rơi nước mắt`, `Bạn đã làm đúng chưa?`, `Ai cũng nên biết một lần trong đời`.
-   - **Định dạng trang trí:** không viết hoa toàn bộ (`ALL CAPS`), không emoji, không mũi tên trang trí, không chèn mã tập (`Tn`) hay hashtag.
-   - **Giọng văn:** điềm đạm, tôn kính, khách quan như một người vừa đọc xong đoạn kinh hay và kể lại mộc mạc cho người thân nghe; không thêm ý kiến cá nhân hay đùa cợt.
-5. **Chốt và đồng bộ với tập slide và TikTok:**
-   - Gán câu đã chốt cho `episode.title` và làm chữ duy nhất trên trang bìa (`slides[0].text`, `role: "cover"`), trừ khi người dùng chỉ định nguyên văn tiêu đề khác.
-   - Mặc định **không vẽ dòng nguồn trích sách** (`Trích sách: ...`) lên ảnh bìa; phần nguồn trích sách nằm nguyên trong mô tả TikTok (`request`).
-   - Khi đăng TikTok: ô Tiêu đề dùng `episode.title`, ô Mô tả dùng nguyên bản `request` (tên gốc, trích sách, hashtag, kinh gốc và phần `LỜI BÀN` nếu có).
+## 4. Chế độ phản hồi (Modes)
 
-## 5. Ví dụ đối chiếu Nháp lỗi và Bản đạt
+- **Chế độ độc lập (`/title-hook` kèm đoạn kinh, mã tập hoặc tệp nguồn):**
+  - Chỉ đọc và đề xuất/nhận xét, **không** tự ý `reopen` hay sửa artifact của tập.
+  - Nếu bài nên để Tiêu đề mộc đã rõ, nói thẳng lý do và đưa 1 đề cử chính + 1 phương án dự phòng gọn.
+  - Nếu bài mở được nhiều góc, đưa **1 đề cử chính** kèm **1 đến 2 phương án dự phòng khác góc thật sự đáng cân nhắc** (ghi rõ thể loại: *trích nguyên văn / tiêu đề biên tập / tiêu đề mộc*, và chỉ rõ đoạn/trang đỡ lời hứa trong nguồn làm căn cứ).
+  - Nếu là chế độ góp ý tiêu đề nháp (**Critique mode**): gọi đích danh lỗi nghĩa hoặc lỗi văn theo `references/`, đưa 1 đề cử sửa tốt nhất và tối đa 2 phương án dự phòng khác góc.
+- **Chế độ tích hợp (khi chạy trong `/new-episode` hoặc `/edit-episode`):**
+  - Thực hiện đầy đủ 4 bước ở nội bộ rồi chọn thẳng 1 phương án chắc tay nhất cho `episode.title` và `slides[0].text` (theo quyền và quy trình sẵn có của `/new-episode` hoặc `/edit-episode`). Không mở đọc thêm các tập cũ chỉ để kiểm tra trùng công thức; chỉ rà đa dạng khuôn câu khi đang làm cùng lúc một lô (batch) nhiều tập.
 
-| Dạng lỗi | Tránh viết | Viết lại đạt chuẩn |
-|---|---|---|
-| Gán ý `LỜI BÀN` vào miệng Đức Phật | `Đức Phật dạy người xuất gia nên vui cười và giải trí thế nào?` | `Đức Phật dạy người xuất gia nên giữ nụ cười thế nào cho đúng pháp?` |
-| Bỏ rào chắn đối tượng làm lời Phật nghe cực đoan | `Vì sao Đức Phật nói ca hát là khóc than, nhảy múa là điên loạn?` | `Đức Phật dạy người xuất gia thế nào về chuyện ca hát và nhảy múa?` |
-| Giật tít, kiểu AI "không phải X mà là Y" | `Báo hiếu không phải cho tiền, mà là bí mật ít ai biết này` | `Theo Đức Phật, con cái nên làm gì để báo hiếu cha mẹ?` |
-| Đánh tráo khái niệm sang mẹo làm giàu | `3 bí quyết quản lý tài chính của Đức Phật giúp nhanh giàu` | `Đức Phật khuyên người cư sĩ chia thu nhập thế nào cho hợp lý?` |
-| Biến thí dụ thành chuyện có thật | `Chuyện có thật về con rùa thoát chó rừng nhờ lời Phật` | `Ví dụ con rùa rút mai và lời Phật dạy về việc giữ tâm` |
-| Gượng làm hook cho bài liệt kê thuần túy | `Đừng bỏ qua 6 thứ phá hỏng tâm bạn mỗi ngày!` | `Sáu pháp cần đoạn tận để đạt được Sơ thiền` |
-| Câu hỏi kích động tranh cãi, giật gân | `Sốc: Đức Phật cho phép đệ tử bỏ tu về lấy vợ?` | `Khi một Tỳ kheo muốn hoàn tục, Đức Phật đã nói gì?` |
+## 5. Tài liệu tham khảo và bảng kiểm đi kèm
 
-## 6. Cách trả kết quả
+Đọc đúng tệp khi cần chiều sâu và ví dụ đối chiếu:
 
-- **Khi người dùng gọi trực tiếp `/title-hook`:** Trả về 1 phương án đề xuất tốt nhất (ghi ngắn gọn thuộc Nhóm A, B hay C) và tối đa 1 đến 2 phương án dự phòng nếu có góc diễn đạt khác cũng đúng kinh và tự nhiên. Nếu bài nên để Tiêu đề mộc, nói thẳng lý do. Không chép lại toàn bộ bảng kiểm.
-- **Khi chạy tích hợp trong `/new-episode` hoặc `/edit-episode`:** Chọn thẳng 1 phương án chắc tay nhất để điền `title` và trang bìa (`cover`), không dừng hỏi lại trừ khi văn bản nguồn chưa rõ ý hoặc người dùng đã yêu cầu giữ nguyên tiêu đề cũ.
+- [references/dharma-guardrails.md](references/dharma-guardrails.md): nguồn chuẩn duy nhất về 5 hàng rào Chánh pháp, tách 3 lớp người nói / người nghe / đối tượng nói tới, kiểm điều kiện và tiền giả định.
+- [references/hook-archetypes.md](references/hook-archetypes.md): bảng chọn kiểu tiêu đề (Tiêu đề mộc và 4 góc tiếp cận phù hợp kinh Phật), phân biệt trích nguyên văn với tiêu đề biên tập, kèm các khuôn phương Tây bị loại bỏ.
+- [references/anti-patterns-and-voice.md](references/anti-patterns-and-voice.md): các bẫy làm mất giữ chân, giọng đề thi/phòng thủ quá mức, dấu vết văn AI và bảng đối chiếu câu lỗi với câu sửa đã kiểm chứng trên Kinh gốc.
+- [references/tiktok-carousel-packaging.md](references/tiktok-carousel-packaging.md): phối hợp Bìa (chữ + tranh) → Trang 2 → thông tin bài đăng TikTok, phép thử che chữ/che tranh, nhịp đọc nguyên văn và cách theo dõi số liệu trung thực.
+- [assets/hook-checklist.md](assets/hook-checklist.md): bảng kiểm nhanh 10 mục và bảng thử hồi quy biên tập trên 5 ca thực tế (`T72`, `T76`, `T80`, `T86`, `T90`) cùng các phản ví dụ fail rõ ràng.
