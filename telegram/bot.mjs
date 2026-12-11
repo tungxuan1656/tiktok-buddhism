@@ -43,6 +43,29 @@ const viewMarkup = code => ({ inline_keyboard: [[{ text: 'Xem nội dung', callb
 const publishMarkup = (code, tag) => ({ inline_keyboard: [[{ text: 'Đã đăng bài', callback_data: `publish:${code}:${tag}` }]] });
 const publishedMarkup = code => ({ inline_keyboard: [[{ text: '✓ Đã đăng bài', callback_data: `published:${code}` }]] });
 
+function formatTelegramError(error) {
+  if (!(error instanceof TelegramError)) {
+    const code = typeof error?.code === 'string' ? ` (${error.code})` : '';
+    return `${error?.name || 'Error'}${code}`;
+  }
+  const parts = [];
+  if (error.method) parts.push(error.method);
+  if (error.status) parts.push(`HTTP ${error.status}`);
+  else parts.push(error.ambiguous ? 'ambiguous' : 'rejected');
+  if (error.retryAfter) parts.push(`retry_after=${error.retryAfter}s`);
+  if (error.notSent) parts.push('not_sent');
+  if (error.description) parts.push(error.description);
+  else if (error.cause) {
+    const causeCode = typeof error.cause.code === 'string' ? error.cause.code
+      : typeof error.cause.cause?.code === 'string' ? error.cause.cause.code : '';
+    const causeName = typeof error.cause.name === 'string' ? error.cause.name : '';
+    if (causeCode || causeName) {
+      parts.push(causeCode && causeName && causeCode !== causeName ? `${causeName}:${causeCode}` : (causeCode || causeName));
+    }
+  }
+  return parts.join(', ');
+}
+
 export function splitChunks(text, limit = MAX_MESSAGE_CHARS) {
   const chunks = [];
   let current = '';
@@ -307,10 +330,12 @@ export class Bot {
       }, { timeoutMs: 0 });
     } catch (error) {
       if (total) {
-        if (this.telegram.signal?.aborted || error.status === 403 || (!sent && error.notSent)) return;
+        if (this.telegram.signal?.aborted || (!sent && error.notSent)) return;
         if (!sent && !(error instanceof TelegramError)) throw error;
+        this.log(`Telegram delivery of ${code} failed at ${sent}/${total} (${formatTelegramError(error)}).`);
+        if (error.status === 403) return;
         try { await say(`${code}: Telegram xác nhận ${sent}/${total} phần. Hãy kiểm tra chat trước khi dùng lại get ${code}.`); }
-        catch { this.log('Telegram partial delivery status not confirmed.'); }
+        catch (statusError) { this.log(`Telegram partial delivery status not confirmed (${formatTelegramError(statusError)}).`); }
       } else if (error.message.startsWith('Timed out waiting for episode lock')) await say(`${code} đang được xử lý; thử lại khi tập đã xong.`);
       else throw error;
     }
@@ -373,7 +398,7 @@ export class Bot {
       }, { retry429: false, replyMarkup });
       this.delivery.markNotice(key, id);
     } catch (error) {
-      this.log('Telegram notification not confirmed.');
+      this.log(`Telegram notification not confirmed (${formatTelegramError(error)}).`);
       if (error instanceof TelegramError && !error.ambiguous && (error.notSent || error.status === 429 || error.status === 403)) {
         let delay = 0;
         if (error.status === 403) delay = 60;

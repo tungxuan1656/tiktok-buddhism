@@ -680,7 +680,7 @@ test('uses documents for images over 10 MB and keeps view callbacks pending duri
   let limited = true;
   const retryable = mock(root, method => {
     if (method === 'answerCallbackQuery' && !limited) return Response.json({ ok: false, description: 'query is too old' }, { status: 400 });
-    if (limited) return reject(429, 31);
+    if (limited) return reject(429, 61);
     return ok(method, 2);
   }, { wait: async ms => { t.mock.timers.tick(ms); } });
   t.after(retryable.delivery.close);
@@ -691,7 +691,7 @@ test('uses documents for images over 10 MB and keeps view callbacks pending duri
   await assert.rejects(retryable.bot.update(viewCb), { status: 429, notSent: true });
   assert.equal(retryable.callbacks.length, 0);
   assert.equal(retryable.delivery.offset(), 11);
-  t.mock.timers.tick(31_000);
+  t.mock.timers.tick(61_000);
   assert.equal(await retryable.bot.update(viewCb), true);
   assert.equal(retryable.delivery.offset(), 12);
   assert.deepEqual(retryable.photoCalls.map(c => [c.method, c.type, c.names]), [
@@ -1016,7 +1016,7 @@ test('crossing the cooldown boundary before the first photo leaves get pending',
   await fill(dir, 1);
   t.mock.timers.enable({ apis: ['Date'], now: 1000 });
   let limited = true;
-  const { bot, delivery, messages, photos } = mock(root, method => limited ? reject(429, 31) : ok(method), {
+  const { bot, delivery, messages, photos } = mock(root, method => limited ? reject(429, 61) : ok(method), {
     wait: async ms => { t.mock.timers.tick(ms); },
   });
   t.after(delivery.close);
@@ -1063,36 +1063,44 @@ test('missing or malformed scripts do not hold up later Telegram commands', asyn
   assert.equal(delivery.offset(), 4);
 });
 
-test('a definitive 429 retries only the same batch, and long waits stop the bundle', async t => {
+test('a definitive 429 retries only the same batch, spaces media groups after upload, and logs safe delivery errors', async t => {
   const { root, dir } = await setup(t, 'Rate limit', Array.from({ length: 11 }, (_, i) => `Slide ${i + 1}.`));
   await fill(dir, 11);
   t.mock.timers.enable({ apis: ['Date'], now: 1000 });
   const waits = [];
   const wait = async ms => { waits.push(ms); t.mock.timers.tick(ms); };
-  let first = true;
+  let photo429s = 0;
   const fixture = mock(root, method => {
-    if (method === 'sendPhoto' && first) { first = false; return reject(429, 2); }
+    if (method === 'sendMediaGroup') { t.mock.timers.tick(5000); return ok(method, 10); }
+    if (method === 'sendPhoto' && photo429s < 2) { photo429s++; return reject(429, 2); }
     return ok(method, 10);
   }, { wait });
   t.after(fixture.delivery.close);
   await fixture.bot.update(update(1, 'get t1'));
-  assert.equal(fixture.photoCalls.length, 3);
+  assert.equal(fixture.photoCalls.length, 4);
   assert.equal(fixture.messages.at(-1), 'Original request');
-  assert.deepEqual(waits.splice(0), [1000, 2000, 1000]);
+  assert.deepEqual(waits.splice(0), [3000, 2000, 2000, 1000]);
 
-  const repeated = mock(root, method => method === 'sendPhoto' ? reject(429, 2) : ok(method, 10), { wait });
+  const logs = [];
+  const repeated = mock(root, method => method === 'sendPhoto'
+    ? Response.json({ ok: false, description: 'Too Many Requests: retry after 2 bot1:secret', parameters: { retry_after: 2 } }, { status: 429 })
+    : ok(method, 10), { wait });
+  repeated.bot.log = msg => logs.push(msg);
   t.after(repeated.delivery.close);
   await repeated.bot.update(update(2, 'get t1'));
-  assert.equal(repeated.photoCalls.length, 3);
+  assert.equal(repeated.photoCalls.length, 4);
   assert.match(repeated.messages[0], /Telegram xác nhận 10\/12 phần/);
-  assert.deepEqual(waits.splice(0), [1000, 2000, 2000]);
+  assert.deepEqual(waits.splice(0), [3000, 2000, 2000, 2000]);
+  assert.equal(logs.length, 1);
+  assert.match(logs[0], /T1 failed at 10\/12 \(sendPhoto, HTTP 429, retry_after=2s, Too Many Requests: retry after 2 bot<redacted>\)/);
+  assert.doesNotMatch(logs[0], /1:secret/);
 
   const long = mock(root, method => method === 'sendPhoto' ? reject(429, 120) : ok(method, 10), { wait });
   t.after(long.delivery.close);
   await long.bot.update(update(3, 'get t1'));
   assert.equal(long.photoCalls.length, 2);
   assert.deepEqual(long.messages, []);
-  assert.deepEqual(waits, [1000]);
+  assert.deepEqual(waits, [3000]);
 });
 
 test('short and long 429s persist a notice retry without waiting inline', async t => {
