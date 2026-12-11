@@ -25,7 +25,7 @@ export function normalizeObjectsValue(rawObjects) {
 }
 
 // Bind the page and its characters; the episode lock binds the full source.
-export function computeSlideFingerprint(episode, slideIndex, resolvedChars = [], styleSha256) {
+export function computeSlideFingerprint(episode, slideIndex, resolvedChars = [], styleSha256, staticImageSha256) {
   const s = episode.slides[slideIndex];
   return sha256Canonical({
     mode: episode.mode ?? null,
@@ -36,6 +36,7 @@ export function computeSlideFingerprint(episode, slideIndex, resolvedChars = [],
       scene_type: s.scene_type ?? null,
       role: s.role ?? null,
       objects: normalizeObjectsValue(s.objects),
+      ...(staticImageSha256 ? { static_image_sha256: staticImageSha256 } : {}),
     },
     characters: resolvedChars.map(c => ({
       id: c.id,

@@ -23,9 +23,13 @@
 
 - `text` phải qua cổng biên tập trong [biên tập](editorial.md): nội dung sẵn sàng đăng cho
   độc giả, không mã tập/phần quản lý, trạng thái hoặc lời nói với chủ bot.
-  Nguồn trên ảnh ghi đúng tên sách/kinh ở trang bìa đầu tập, không lặp lại
-  “Trích sách...” ở trang cuối, không thêm trang kết “Hết” và không ghi
-  "bản bạn cung cấp".
+  Trang bìa đầu tập chỉ in câu hỏi, câu dẫn hoặc tiêu đề mộc theo
+  [skill `title-hook`](../.agents/skills/title-hook/SKILL.md). Mặc định **không vẽ dòng
+  nguồn trích sách/kinh** (“Trích sách...”) lên ảnh bìa hay trang cuối; phần nguồn
+  đặt trong mô tả bài đăng và chỉ ghi ở trang bìa đầu tập khi người dùng yêu cầu rõ.
+  Khi nguồn có phần `LỜI BÀN` (đặt trong mô tả TikTok), trang cuối gắn ảnh cố định
+  dùng chung `references/closing-commentary.jpg` (`Xem thêm lời bàn bên dưới`) thay
+  vì vẽ các trang lời bàn; không thêm trang kết “Hết” và không ghi "bản bạn cung cấp".
 - Đưa đúng nội dung `text` vào prompt. Chỉ đoạn đó được in, không thêm chữ phụ.
 - Cả bìa lẫn trang nội dung dùng chữ **không chân**, nét tròn mềm, đều nét,
   hơi giống chữ viết tay nhưng rõ dấu tiếng Việt. Chữ nâu sẫm gần `#4B2F1E`,

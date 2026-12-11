@@ -18,6 +18,7 @@ If not already read in the current session, read before editing:
 - `docs/workflow.md`
 - `docs/editorial.md`
 - `docs/visual-style.md`
+- `.agents/skills/title-hook/SKILL.md` (when revising the episode `title` or opening `cover` slide)
 - `docs/image-api.md` (or `.agents/skills/use-agy-image-generator/SKILL.md` if the user explicitly invoked `/skill:use-agy-image-generator`)
 
 ## 2. Check Current Episode State
@@ -51,7 +52,7 @@ If handoff returns `busy`, retry it after a short wait. If it lists an active `i
    ```bash
    node scripts/episode-tools.mjs reopen episodes/Tn
    ```
-2. Edit `episodes/Tn/artifact/episode.json` (and `source.txt` if `verbatim`) directly per `docs/editorial.md`. If the edit changes the copyable content, update `request` directly with the wording the user authorized; ask first if the correction was not authorized. Never derive it from slides or create a second script revision or copy.
+2. Edit `episodes/Tn/artifact/episode.json` (and `source.txt` if `verbatim`) directly per `docs/editorial.md`. When revising the `title` or `cover` slide, follow `.agents/skills/title-hook/SKILL.md` (<= 90 chars, no `"Trích sách..."` on the cover by default). If the edit changes the copyable content, update `request` directly with the wording the user authorized; ask first if the correction was not authorized. Never derive it from slides or create a second script revision or copy.
 3. Validate and re-lock:
    ```bash
    node scripts/episode-tools.mjs validate episodes/Tn

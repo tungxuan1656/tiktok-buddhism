@@ -85,7 +85,7 @@ Script kiểm thứ tự ảnh, nội dung nguyên văn, nhạc trong `Favorites
 2. Mở `https://www.tiktok.com/tiktokstudio/upload`, chọn `Ảnh`/`Photo`, rồi `Chọn ảnh`. Nếu không có chế độ ảnh thì dừng `photo_unavailable`. Chỉ chọn `files` theo danh sách của lệnh `select`; không upload thư mục, JSON hay ảnh khác.
 3. Với picker macOS: `Cmd+Shift+G` -> đường dẫn thư mục chứa ảnh -> Return. Nếu và chỉ nếu danh sách bên phải đúng toàn bộ bộ ảnh, sắp theo tên tăng dần, hãy chọn ảnh đầu tiên để đặt focus rồi `Cmd+A`; kiểm số lượng và tên trước `Open`. Nếu có file thừa, chọn đúng file riêng lẻ theo thứ tự. Chờ bộ đếm upload ổn định và đối chiếu đủ ảnh, bìa và thứ tự thumbnail/preview; nếu thiếu/không đọc được thứ tự (hoặc upload bị treo không tiến triển), dừng `upload_failed` thay vì lưu bản thiếu.
 4. `Thêm âm thanh` -> `Yêu thích`/`Favorites` -> nút dùng của bài người dùng chỉ định. Nếu không chỉ định bài, ưu tiên `NHẠC THIỀN TĨNH TÂM _ 血櫻草花` như lần thử; nếu không còn, chọn bài khả dụng đầu tiên trong `Yêu thích`. Xác nhận nhạc hiện trong editor; nếu không có bài Yêu thích dùng được, dừng `saved_sound_unavailable`. Không dùng bài từ mục đề xuất để thay thế.
-5. Điền `title` vào ô tiêu đề. Ô mô tả phải chứa tiêu đề và nguyên văn `request` trong `artifact/episode.json`, gồm cả dòng trống, dấu và hashtag. Nếu dòng đầu của `request` đã đúng bằng `title`, dùng nguyên `request`, không lặp tiêu đề. Nếu chưa có, đặt `title` trên một dòng riêng, cách `request` một dòng trống. Dán nguyên khối, không chọn gợi ý hashtag và không dùng chữ trên slide làm nguồn. Kiểm lại thứ tự đoạn, hashtag và bộ đếm của editor. Nếu thiếu `request`, nội dung vượt giới hạn editor hoặc bị thay đổi/cắt khi dán, dừng `draft_unavailable` và báo cụ thể; không lược bỏ chữ. Khi dùng lại bản nháp có sẵn, đối chiếu tiêu đề, mô tả, bìa, số lượng/thứ tự ảnh và nhạc với tập; nếu không khớp hoặc không xác minh được thì dừng, không đăng bản sai.
+5. Điền `title` (tối đa 90 ký tự, tiêu đề `title-hook` của tập) vào ô tiêu đề. Ô mô tả dán đúng nguyên văn `request` trong `artifact/episode.json` (gồm tên gốc, nguồn trích sách, hashtag, kinh nguyên gốc và phần lời bàn nếu có, giữ nguyên dòng trống và dấu), **không chèn lặp `title` lên đầu ô mô tả**. Dán nguyên khối, không chọn gợi ý hashtag và không dùng chữ trên slide làm nguồn. Kiểm lại thứ tự đoạn, hashtag và bộ đếm của editor. Nếu thiếu `request`, nội dung vượt giới hạn editor hoặc bị thay đổi/cắt khi dán, dừng `draft_unavailable` và báo cụ thể; không lược bỏ chữ. Khi dùng lại bản nháp có sẵn, đối chiếu tiêu đề, mô tả, bìa, số lượng/thứ tự ảnh và nhạc với tập; nếu không khớp hoặc không xác minh được thì dừng, không đăng bản sai.
 
 Tạo nội dung mô tả từ file nguồn, không chép tay (thay `CODE` bằng mã tập đã xác định):
 
@@ -98,9 +98,9 @@ if (!isEpisodeCode(code)) throw Error('Invalid episode code');
 const dir = join('episodes', code);
 const episode = await readEpisode(dir);
 assertEpisodeIdentity(dir, episode);
-const { title, request } = episode;
+const { request } = episode;
 if (typeof request !== 'string' || !request.trim()) throw Error('Missing original request');
-process.stdout.write(request.split(/\r?\n/, 1)[0] === title ? request : `${title}\n\n${request}`);
+process.stdout.write(request);
 JS
 ```
 

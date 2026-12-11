@@ -36,7 +36,7 @@ const ep = await readEpisode(join('episodes', code));
 assertEpisodeIdentity(join('episodes', code), ep);
 const { title, request } = ep;
 assert(typeof request === 'string' && request.trim(), 'Missing original request');
-const description = request.split(/\r?\n/, 1)[0] === title ? request : `${title}\n\n${request}`;
+const description = request;
 assert(title.length <= 90 && description.length <= 4000, 'Text exceeds Studio limits');
 const selected = draft('select', 'schedule', ...(explicit ? ['--episode', code] : []));
 assert(selected.status === 'ready' && selected.code === code && selected.priorDraft === null, 'Local spool does not permit a new post for this episode');

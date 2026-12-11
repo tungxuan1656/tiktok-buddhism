@@ -944,3 +944,87 @@ test('createEpisodeFromSourceFile reads confined .txt sources, preserves repo_so
   await assert.rejects(() => createEpisodeFromSourceFile(episodesRoot, outsideFile, { repoRoot }), /escapes allowed directory/);
   await assert.rejects(() => createEpisodeFromSourceFile(episodesRoot, linkFile, { repoRoot }), /Symlink is not allowed/);
 });
+
+test('pinned static_image closing slide validates, skips draw/lookahead, exports cleanly, and binds lock hash', async t => {
+  const root = await temp(t);
+  const { dir } = await createEpisode(root, 'Tiêu đề câu hỏi', 'TÊN GỐC\nTrích sách\nCó một câu kinh.\n\nLỜI BÀN\nGiải thích.');
+  await mkdir(join(dir, 'references'), { recursive: true });
+  const closingRel = 'references/closing-commentary.jpg';
+  const closingPath = join(dir, closingRel);
+  execFileSync('magick', ['-size', '1080x1440', 'xc:#fbfbf9', '-colorspace', 'sRGB', '-strip', '-sampling-factor', '4:4:4', '-quality', '95', closingPath]);
+  await writeFile(join(dir, 'source.txt'), 'Có một câu kinh.');
+
+  // Reject wrong dimensions, non-JPEG, or artifact/draft paths
+  const wrongSize = join(dir, 'references', 'small.jpg');
+  execFileSync('magick', ['-size', '100x100', 'xc:white', wrongSize]);
+  await writeEpisode(dir, {
+    ...await readEpisode(dir),
+    mode: 'verbatim',
+    source: { file: 'source.txt' },
+    slides: [
+      { ...page('Có một câu kinh.'), role: 'quote' },
+      { ...page('Xem thêm lời bàn bên dưới'), role: 'closing', static_image: 'references/small.jpg' },
+    ],
+  });
+  await assert.rejects(() => changeEpisode(dir, 'lock'), /Expected 1080x1440 image/);
+
+  await writeEpisode(dir, {
+    ...await readEpisode(dir),
+    slides: [
+      { ...page('Có một câu kinh.'), role: 'quote' },
+      { ...page('Xem thêm lời bàn bên dưới'), role: 'closing', static_image: 'artifact/images/002.jpg' },
+    ],
+  });
+  await assert.rejects(() => changeEpisode(dir, 'lock'), /must point to a pinned asset/);
+
+  // Valid static_image closing slide
+  await writeEpisode(dir, {
+    ...await readEpisode(dir),
+    slides: [
+      { ...page('Có một câu kinh.'), role: 'quote' },
+      { ...page('Xem thêm lời bàn bên dưới'), role: 'closing', static_image: closingRel },
+    ],
+  });
+  await changeEpisode(dir, 'lock');
+
+  let calls = 0;
+  const draft1 = await draw({
+    episodeDir: dir,
+    slide: 1,
+    request: async () => new Response(png('white'), { status: (calls++, 200) }),
+  });
+  assert.equal(calls, 1);
+
+  // Slide 1 is in review; slide 2 is static_image so lookahead must NOT trigger.
+  const h1 = await episodeHandoff(dir);
+  assert.equal(h1.next, 'review');
+  assert.equal(h1.page.slide, 1);
+  assert.equal(h1.lookahead, undefined);
+  await assert.rejects(() => exportSlide(dir, closingRel, 'Too early'), /Only the current review draft/);
+
+  await exportSlide(dir, relative(dir, draft1), 'Slide 1 verified');
+  const h2 = await episodeHandoff(dir);
+  assert.equal(h2.next, 'review');
+  assert.equal(h2.page.slide, 2);
+  assert.equal(h2.page.file, closingRel);
+  assert.equal(h2.page.static_image, true);
+
+  // Calling draw on the static slide reuses it without any API call.
+  const reused = await draw({ episodeDir: dir, slide: 2, request: async () => { throw new Error('must not call API'); } });
+  assert.equal(reused, closingPath);
+  assert.equal(calls, 1);
+
+  const exp = await exportSlide(dir, closingRel, 'Static closing slide verified');
+  assert.deepEqual(exp, { action: 'exported', file: 'artifact/images/002.jpg' });
+  const expAgain = await exportSlide(dir, closingRel, 'Static closing slide verified');
+  assert.deepEqual(expAgain, { action: 'reused', file: 'artifact/images/002.jpg' });
+
+  assert.equal((await episodeHandoff(dir)).next, 'finalize');
+  assert.equal((await changeEpisode(dir, 'finalize')).status, 'ready_for_review');
+  const bundle = await episodeBundle(dir);
+  assert.equal(bundle.files.length, 2);
+
+  // Tampering with pinned static_image invalidates the lock hash.
+  execFileSync('magick', ['-size', '1080x1440', 'xc:#f0ece4', '-colorspace', 'sRGB', '-strip', '-sampling-factor', '4:4:4', '-quality', '95', closingPath]);
+  await assert.rejects(() => loadValidated(dir), /changed since lock/);
+});

@@ -106,9 +106,14 @@ export async function blockingEpisodeAttempt(dir) {
   return (await attemptState(dir)).blocked;
 }
 
-export async function pageState(dir, slide, fp, attempts) {
+export async function pageState(dir, slide, fp, attempts, staticImage = null) {
   const checked = await slideCheck(dir, slide, fp);
   if (checked?.sha256) return { slide, action: 'keep', ...checked };
+  if (staticImage) {
+    const note = await readRejection(dir, fp, staticImage.sha256);
+    if (note) return { slide, action: 'attempt_limit', rejected: { file: staticImage.path, note }, static_image: true };
+    return { slide, action: 'review', file: staticImage.path, static_image: true };
+  }
   const relevant = attempts.filter(a => a.plan.slide === slide && a.slide_content_sha256 === fp);
   let rejected;
   for (const a of relevant.toReversed()) {
@@ -130,6 +135,8 @@ export const canLookahead = (current, following) => current?.action === 'review'
 
 export async function episodePages(dir, validation, attempts) {
   const pages = [];
-  for (const [i, fp] of validation.slideFingerprints.entries()) pages.push(await pageState(dir, i + 1, fp, attempts));
+  for (const [i, fp] of validation.slideFingerprints.entries()) {
+    pages.push(await pageState(dir, i + 1, fp, attempts, validation.staticImagesBySlide?.[i] ?? null));
+  }
   return pages;
 }

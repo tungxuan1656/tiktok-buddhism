@@ -8,6 +8,7 @@ import {
   confineRelativeFile,
   isSafeId,
   isSafeVersion,
+  stripDotSlash,
 } from './paths.mjs';
 import {
   INTERNAL_PATTERNS,
@@ -200,7 +201,7 @@ export async function validateEpisodeData(ep, episodeDir, {
   const dir = resolve(episodeDir);
   const issues = [];
   if (!ep || typeof ep !== 'object' || Array.isArray(ep)) {
-    return { ok: false, issues: ['Episode JSON must be an object'], mode: null, slideCount: 0, sourceSha256: null, resolvedCharsBySlide: [], slideFingerprints: [] };
+    return { ok: false, issues: ['Episode JSON must be an object'], mode: null, slideCount: 0, sourceSha256: null, resolvedCharsBySlide: [], staticImagesBySlide: [], slideFingerprints: [] };
   }
   if (!VALID_MODES.includes(ep.mode)) {
     issues.push(`mode must be one of ${VALID_MODES.join('|')} (got "${ep.mode}")`);
@@ -223,6 +224,7 @@ export async function validateEpisodeData(ep, episodeDir, {
 
   const seenChars = new Map();
   const resolvedCharsBySlide = [];
+  const staticImagesBySlide = [];
   const slides = Array.isArray(ep.slides) ? ep.slides : [];
 
   for (let i = 0; i < slides.length; i++) {
@@ -247,6 +249,27 @@ export async function validateEpisodeData(ep, episodeDir, {
     if (s?.objects !== undefined && typeof s.objects !== 'string' && (!Array.isArray(s.objects) || s.objects.some(o => typeof o !== 'string'))) {
       issues.push(`Slide ${num}: objects must be a string or array of strings`);
     }
+    let staticImage = null;
+    if (s?.static_image !== undefined) {
+      if (typeof s.static_image !== 'string' || !s.static_image.trim()) {
+        issues.push(`Slide ${num}: static_image must be a non-empty relative path`);
+      } else {
+        const relStatic = stripDotSlash(s.static_image.trim());
+        if (relStatic.startsWith('artifact/') || relStatic.startsWith('drafts/')) {
+          issues.push(`Slide ${num}: static_image must point to a pinned asset (e.g. references/...)`);
+        } else {
+          try {
+            const checked = await confineRelativeFile(dir, relStatic);
+            const info = await readImageInfo(checked.real, { requireNormalized1080: true });
+            if (info.mime !== 'image/jpeg') throw new Error('static_image must be a normalized 1080x1440 JPEG');
+            staticImage = { path: relStatic, real: checked.real, sha256: info.sha256 };
+          } catch (err) {
+            issues.push(`Slide ${num}: invalid static_image (${err.message})`);
+          }
+        }
+      }
+    }
+    staticImagesBySlide.push(staticImage);
     if (s?.characters !== undefined && !Array.isArray(s.characters)) {
       issues.push(`Slide ${num}: characters must be an array`);
       resolvedCharsBySlide.push(slideChars);
@@ -309,7 +332,7 @@ export async function validateEpisodeData(ep, episodeDir, {
   }
 
   const slideFingerprints = issues.length === 0
-    ? slides.map((_, idx) => computeSlideFingerprint(ep, idx, resolvedCharsBySlide[idx] ?? [], styleReference?.sha256))
+    ? slides.map((_, idx) => computeSlideFingerprint(ep, idx, resolvedCharsBySlide[idx] ?? [], styleReference?.sha256, staticImagesBySlide[idx]?.sha256))
     : [];
 
   return {
@@ -318,6 +341,7 @@ export async function validateEpisodeData(ep, episodeDir, {
     slideCount: slides.length,
     sourceSha256,
     resolvedCharsBySlide,
+    staticImagesBySlide,
     styleReference,
     slideFingerprints,
     issues,
