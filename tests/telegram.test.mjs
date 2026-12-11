@@ -14,7 +14,7 @@ import { bundleTag, episodeBundle, readEpisode, writeEpisode } from '../scripts/
 import { LOOKAHEAD_LOCK, withEpisodeLock } from '../scripts/lib/lock.mjs';
 import { computeScheduleSlot, recordTikTokDraft, runTikTokWorkflow } from '../scripts/tiktok-draft.mjs';
 import { Telegram } from '../telegram/api.mjs';
-import { Bot, openDelivery, splitChunks } from '../telegram/bot.mjs';
+import { Bot, formatCopyText, openDelivery, splitChunks } from '../telegram/bot.mjs';
 import { pollUpdates } from '../telegram/main.mjs';
 
 async function setup(t, title, texts, extra = {}) {
@@ -467,7 +467,7 @@ test('notifies completion with view button, supports case-insensitive get, and h
   await bot.update(update(18, 'get t1'));
   assert.deepEqual(photoCalls, [{ method: 'sendMediaGroup', type: 'photo', names: ['T1-001.jpg', 'T1-002.jpg'] }]);
   assert.deepEqual(await Promise.all(photos.map(async p => Buffer.from(await p.arrayBuffer()))), expected);
-  assert.equal(messages.at(-1), 'Original request');
+  assert.equal(messages.at(-1), 'Tập kiểm thử\nOriginal request');
   const publishCb = sentMessages.at(-1).reply_markup?.inline_keyboard?.[0]?.[0]?.callback_data;
   assert.match(publishCb, /^publish:T1:[A-Za-z0-9_-]{32}$/);
   assert.equal(sentMessages.at(-1).reply_markup.inline_keyboard[0][0].text, 'Đã đăng bài');
@@ -517,7 +517,7 @@ test('bare get selects the lowest unpublished episode number', async t => {
   await changeEpisode(next, 'lock');
   await fill(next, 1);
   await bot.update(update(4, '/get'));
-  assert.equal(messages.at(-1), 'Next request');
+  assert.equal(messages.at(-1), 'Next episode\nNext request');
   assert.deepEqual(photos.map(photo => photo.name), ['T2-001.jpg']);
 });
 
@@ -543,7 +543,7 @@ test('publish buttons distinguish caption-only edits and reject the old delivery
   await bot.update(cbUpdate(3, oldButton));
   assert.equal((await readEpisode(dir)).status, 'ready_for_review');
   await bot.update(update(4, 'get T1'));
-  assert.equal(sentMessages.at(-1).text, request);
+  assert.equal(sentMessages.at(-1).text, `Sửa riêng nội dung copy\n${request}`);
   assert.notEqual(sentMessages.at(-1).reply_markup.inline_keyboard[0][0].callback_data, oldButton);
 });
 
@@ -645,6 +645,45 @@ test('batches 21 photos, acks view before sending, and sends the corrected reque
   assert.match(sentMessages.at(-1).reply_markup.inline_keyboard[0][0].callback_data, /^publish:T1:[A-Za-z0-9_-]{32}$/);
 });
 
+test('prepends title hook before request on get and avoids duplicating matching first lines', async t => {
+  assert.equal(
+    formatCopyText('Vì sao Đức Phật im lặng trước câu hỏi về tự ngã?', 'TUỆ GIÁC VÔ NGÃ\nNội dung kinh.'),
+    'Vì sao Đức Phật im lặng trước câu hỏi về tự ngã?\nTUỆ GIÁC VÔ NGÃ\nNội dung kinh.',
+  );
+  assert.equal(
+    formatCopyText('HAI HẠNG NGƯỜI KHÔNG THỂ TRẢ ƠN ĐỦ', 'HAI HẠNG NGƯỜI KHÔNG THỂ TRẢ ƠN ĐỦ\nNội dung kinh.'),
+    'HAI HẠNG NGƯỜI KHÔNG THỂ TRẢ ƠN ĐỦ\nNội dung kinh.',
+  );
+  assert.equal(
+    formatCopyText('Vô minh là cấu uế lớn nhất', 'VÔ MINH LÀ CẤU UẾ LỚN NHẤT\nTrích sách: "LỜI PHẬT DẠY"'),
+    'VÔ MINH LÀ CẤU UẾ LỚN NHẤT\nTrích sách: "LỜI PHẬT DẠY"',
+  );
+  assert.equal(
+    formatCopyText('  Vô   minh là cấu uế lớn nhất  ', `\n${'VÔ MINH LÀ CẤU UẾ LỚN NHẤT'.normalize('NFD')}\nNội dung.`),
+    `\n${'VÔ MINH LÀ CẤU UẾ LỚN NHẤT'.normalize('NFD')}\nNội dung.`,
+  );
+
+  const hookRequest = 'TUỆ GIÁC VÔ NGÃ\nTrích sách: "LỜI PHẬT DẠY"\nNội dung kinh.';
+  const { root, dir } = await setup(t, 'Vì sao Đức Phật im lặng trước câu hỏi về tự ngã?', ['Trang một.'], { request: hookRequest });
+  await fill(dir, 1);
+
+  const matchingRequest = 'VÔ MINH LÀ CẤU UẾ LỚN NHẤT\nTrích sách: "LỜI PHẬT DẠY"\nNội dung kinh.';
+  const { dir: t2 } = await createEpisode(root, 'Vô minh là cấu uế lớn nhất', matchingRequest);
+  await writeEpisode(t2, {
+    ...await readEpisode(t2),
+    slides: [{ text: 'Trang một.', scene: 'A quiet scene', scene_type: 'concept', characters: [] }],
+  });
+  await changeEpisode(t2, 'lock');
+  await fill(t2, 1);
+
+  const { bot, delivery, messages } = mock(root);
+  t.after(delivery.close);
+  await bot.update(update(1, 'get T1'));
+  assert.equal(messages.at(-1), `Vì sao Đức Phật im lặng trước câu hỏi về tự ngã?\n${hookRequest}`);
+  await bot.update(update(2, 'get T2'));
+  assert.equal(messages.at(-1), matchingRequest);
+});
+
 test('uses documents for images over 10 MB and keeps view callbacks pending during cooldown', async t => {
   const { root, dir } = await setup(t, 'Ảnh lớn', ['Một.', 'Hai.', 'Ba.']);
   await fill(dir, 3);
@@ -719,7 +758,7 @@ test('splits long copyable caption on Unicode grapheme boundaries and attaches p
   assert.deepEqual(photoCalls.map(c => [c.method, c.type, c.names.length]), [['sendMediaGroup', 'photo', 10], ['sendMediaGroup', 'photo', 10]]);
   assert.ok(sentMessages.length > 1);
   assert.ok(sentMessages.every(m => m.text.length <= 3900 && m.text.isWellFormed()));
-  assert.equal(sentMessages.map(m => m.text).join(''), request);
+  assert.equal(sentMessages.map(m => m.text).join(''), `Bài dài\n${request}`);
   assert.ok(sentMessages.slice(0, -1).every(m => m.reply_markup === undefined));
   assert.match(sentMessages.at(-1).reply_markup.inline_keyboard[0][0].callback_data, /^publish:T1:[A-Za-z0-9_-]{32}$/);
 });
@@ -750,7 +789,7 @@ test('sends a UTF-8 text file if splitting the request would create a blank mess
   assert.deepEqual(messages, []);
   assert.equal(docs.length, 1);
   assert.equal(docs[0].name, 'T1.txt');
-  assert.equal(await docs[0].text(), request);
+  assert.equal(await docs[0].text(), `Caption có khoảng trắng dài\n${request}`);
   assert.match(markup.inline_keyboard[0][0].callback_data, /^publish:T1:[A-Za-z0-9_-]{32}$/);
 });
 
@@ -962,7 +1001,7 @@ test('shutdown before the first get POST leaves the command pending across resta
       await restarted.bot.update(command);
       if (code === 'T1') {
         assert.deepEqual(restarted.photos.map(photo => photo.name), ['T1-001.jpg']);
-        assert.equal(restarted.messages.at(-1), 'Original request');
+        assert.equal(restarted.messages.at(-1), 'Pending delivery\nOriginal request');
       } else assert.deepEqual(restarted.messages, ['Không tìm thấy T2.']);
     });
   }
@@ -1037,7 +1076,7 @@ test('crossing the cooldown boundary before the first photo leaves get pending',
   assert.equal(await bot.update(command), true);
   assert.equal(delivery.offset(), 3);
   assert.deepEqual(photos.map(p => p.name), ['T1-001.jpg']);
-  assert.equal(messages.at(-1), 'Original request');
+  assert.equal(messages.at(-1), 'Rate limit\nOriginal request');
 });
 
 test('missing or malformed scripts do not hold up later Telegram commands', async t => {
@@ -1078,7 +1117,7 @@ test('a definitive 429 retries only the same batch, spaces media groups after up
   t.after(fixture.delivery.close);
   await fixture.bot.update(update(1, 'get t1'));
   assert.equal(fixture.photoCalls.length, 4);
-  assert.equal(fixture.messages.at(-1), 'Original request');
+  assert.equal(fixture.messages.at(-1), 'Rate limit\nOriginal request');
   assert.deepEqual(waits.splice(0), [3000, 2000, 2000, 1000]);
 
   const logs = [];

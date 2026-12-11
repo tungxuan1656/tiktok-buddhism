@@ -11,6 +11,14 @@ import { TelegramError } from './api.mjs';
 
 const states = { draft: 'đang soạn hoặc chỉnh', locked: 'đang làm ảnh', ready_for_review: 'đã xong, chờ đăng' };
 const label = ep => `${ep.code}: "${ep.title.replace(/\s+/g, ' ').trim()}"`;
+const normalizeHeading = value => value.normalize('NFC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('vi');
+export function formatCopyText(title, request) {
+  const cleanTitle = typeof title === 'string' ? title.replace(/\s+/g, ' ').trim() : '';
+  if (!cleanTitle) return request;
+  const firstLine = request.trimStart().split(/\r?\n/, 1)[0];
+  if (normalizeHeading(firstLine) === normalizeHeading(cleanTitle)) return request;
+  return `${cleanTitle}\n${request}`;
+}
 const number = code => Number(code.slice(1));
 const inspectMessage = code => `${code} cần kiểm tra trước khi tiếp tục. Hãy chạy handoff cho tập này.`;
 const MEDIA_GROUP_SIZE = 10;
@@ -303,9 +311,10 @@ export class Bot {
           if (image.sha256 !== file.sha256) throw new Error('Image changed after verification');
           photos.push({ name: `${code}-${file.file.split('/').at(-1)}`, ...image });
         }
-        const { request, status } = bundle.episode;
-        const textChunks = typeof request === 'string' && request.trim()
-          ? splitChunks(request)
+        const { title, request, status } = bundle.episode;
+        const copyText = typeof request === 'string' && request.trim() ? formatCopyText(title, request) : null;
+        const textChunks = copyText
+          ? splitChunks(copyText)
           : [`${code} chưa có nội dung để copy trong kịch bản.`];
         // Telegram rejects messages made entirely of whitespace.
         const copyAsFile = textChunks.some(chunk => !chunk.trim());
@@ -321,7 +330,7 @@ export class Bot {
           sent += items.length;
         }
         if (copyAsFile) {
-          await this.telegram.document({ name: `${code}.txt`, mime: 'text/plain', bytes: Buffer.from(request) }, beforePost, { replyMarkup });
+          await this.telegram.document({ name: `${code}.txt`, mime: 'text/plain', bytes: Buffer.from(copyText) }, beforePost, { replyMarkup });
           sent++;
         } else for (const [index, chunk] of textChunks.entries()) {
           await this.telegram.say(chunk, beforePost, { replyMarkup: index === textChunks.length - 1 ? replyMarkup : undefined });
